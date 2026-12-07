@@ -14,7 +14,7 @@ import { publicationBlockers, requesterSchema, schemaFields } from '@/lib/form-d
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 import type { Contact } from '@/types/dossier';
-import type { Field, FormSchema, FormValues, Workflow, WorkflowStep } from '@/types/form-dsl';
+import type { Field, FillerMode, FormSchema, FormValues, Workflow, WorkflowStep } from '@/types/form-dsl';
 import type { RequestPayload } from '@inertiajs/core';
 import { Head, router, usePage } from '@inertiajs/react';
 import { CopyPlus, Plus, Rocket, Save, Sparkles } from 'lucide-react';
@@ -37,6 +37,7 @@ interface EditProps {
     source: { name: string; text: string | null; pages: string[] } | null;
     contacts: Contact[];
     validators: { id: number; name: string; email: string }[];
+    people: { id: number; name: string; email: string }[];
     has_draft: number | null;
 }
 
@@ -52,7 +53,7 @@ const move = <T,>(items: T[], index: number, direction: -1 | 1): T[] => {
 
 const NO_VALIDATOR = 'publisher';
 
-export default function TemplateEdit({ template, version, source, contacts, validators }: EditProps) {
+export default function TemplateEdit({ template, version, source, contacts, validators, people }: EditProps) {
     const isDraft = version.status === 'draft';
     const [data, setData] = useState<EditorForm>({ schema: version.schema, workflow: version.workflow, validator_id: version.validator_id });
     const [processing, setProcessing] = useState(false);
@@ -184,6 +185,12 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                 {tab === 'fields' && (
                     <div className="max-w-3xl">
                         <fieldset disabled={!isDraft} className="min-w-0 space-y-6">
+                            <FillerCard
+                                filler={workflow.filler ?? { mode: 'at_launch', user_id: null }}
+                                people={people}
+                                error={errors['workflow.filler.user_id']}
+                                onChange={(filler) => setData((d) => ({ ...d, workflow: { ...d.workflow, filler } }))}
+                            />
                             {schema.sections.map((section, sectionIndex) => (
                                 <Card key={section.id}>
                                     <CardHeader>
@@ -392,5 +399,75 @@ function PreviewTab({
                 </div>
             </section>
         </div>
+    );
+}
+
+/** Who fills in the form, decided once in the template. Signers' own questions are set per field ("Rempli par"). */
+function FillerCard({
+    filler,
+    people,
+    error,
+    onChange,
+}: {
+    filler: NonNullable<Workflow['filler']>;
+    people: EditProps['people'];
+    error?: string;
+    onChange: (filler: NonNullable<Workflow['filler']>) => void;
+}) {
+    const options: { mode: FillerMode; title: string; hint: string }[] = [
+        { mode: 'at_launch', title: 'Choisi au lancement', hint: 'Vous décidez à chaque fois' },
+        { mode: 'employee', title: 'Le salarié concerné', hint: 'Chaque salarié remplit le sien' },
+        { mode: 'person', title: 'Une personne précise', hint: 'Toujours la même (ex. un manager)' },
+    ];
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-base">Qui remplit ce formulaire ?</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+                <div className="grid gap-2 sm:grid-cols-3">
+                    {options.map((o) => (
+                        <button
+                            key={o.mode}
+                            type="button"
+                            onClick={() => onChange({ mode: o.mode, user_id: o.mode === 'person' ? filler.user_id : null })}
+                            className={cn(
+                                'rounded-lg border-2 p-3 text-left transition-colors',
+                                filler.mode === o.mode
+                                    ? 'border-brand-ink bg-brand-mist dark:border-brand-yellow dark:bg-white/5'
+                                    : 'hover:bg-accent',
+                            )}
+                        >
+                            <p className="text-sm font-medium">{o.title}</p>
+                            <p className="text-muted-foreground text-xs">{o.hint}</p>
+                        </button>
+                    ))}
+                </div>
+                {filler.mode === 'person' && (
+                    <div className="grid gap-1.5">
+                        <Select
+                            value={filler.user_id ? String(filler.user_id) : undefined}
+                            onValueChange={(v) => onChange({ mode: 'person', user_id: Number(v) })}
+                        >
+                            <SelectTrigger className="max-w-md">
+                                <SelectValue placeholder="Choisir la personne" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {people.map((p) => (
+                                    <SelectItem key={p.id} value={String(p.id)}>
+                                        {p.name} — {p.email}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {error && <p className="text-destructive text-sm">{error}</p>}
+                    </div>
+                )}
+                <p className="text-muted-foreground text-xs">
+                    Une question réservée à un signataire (ex. « Prévu au budget » pour le DAF) se règle champ par champ, avec « Rempli par ».
+                </p>
+            </CardContent>
+        </Card>
     );
 }

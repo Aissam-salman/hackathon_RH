@@ -24,20 +24,24 @@ class DistributionController extends Controller
         $version = $template->publishedVersion;
         abort_unless($version, 404);
 
-        $ids = $request->validate([
+        $validated = $request->validate([
             'user_ids' => ['required', 'array', 'min:1'],
             'user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
-        ], ['user_ids.required' => 'Choisissez au moins une personne.'])['user_ids'];
+            // "employee": each recipient fills in their own form; "filler": a person fills it in (e.g. a manager).
+            'as' => ['nullable', 'in:employee,filler'],
+        ], ['user_ids.required' => 'Choisissez au moins une personne.']);
+        $ids = $validated['user_ids'];
+        $asEmployee = ($validated['as'] ?? 'employee') === 'employee';
 
         $hr = $request->user();
         $recipients = User::whereIn('id', $ids)->get();
 
-        DB::transaction(function () use ($recipients, $version, $hr) {
+        DB::transaction(function () use ($recipients, $version, $hr, $asEmployee) {
             foreach ($recipients as $employee) {
                 $dossier = Dossier::create([
                     'template_version_id' => $version->id,
                     'requester_id' => $employee->id,
-                    'employee_id' => $employee->id,
+                    'employee_id' => $asEmployee ? $employee->id : null,
                     'distributed_by' => $hr->id,
                 ]);
 

@@ -78,4 +78,28 @@ class TemplateLifecycleTest extends TestCase
         $this->actingAs($employee)->post(route('templates.archive', $this->rh9))->assertForbidden();
         $this->assertNotNull(FormTemplate::find($this->rh9->id));
     }
+
+    public function test_the_template_says_who_fills_in_the_form(): void
+    {
+        $manager = User::where('email', 'sophie.bernard@hackrh.local')->first();
+        $draft = $this->rh1->publishedVersion->duplicateAsDraft($this->hr);
+
+        $this->actingAs($this->hr)
+            ->put(route('versions.update', $draft), ['schema' => $draft->schema, 'workflow' => [...$draft->workflow, 'filler' => ['mode' => 'person']]])
+            ->assertSessionHasErrors('workflow.filler.user_id');
+
+        $this->put(route('versions.update', $draft), ['schema' => $draft->schema, 'workflow' => [...$draft->workflow, 'filler' => ['mode' => 'person', 'user_id' => $manager->id]]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['mode' => 'person', 'user_id' => $manager->id], $draft->fresh()->workflow['filler']);
+        $draft->fresh()->publish($this->hr);
+
+        $this->get(route('templates.index'))->assertInertia(fn (Assert $page) => $page->where('templates', fn ($templates) => collect($templates)
+            ->firstWhere('id', $this->rh1->id)['filler'] === ['mode' => 'person', 'user' => ['id' => $manager->id, 'name' => $manager->name]]));
+
+        // Launching sends the form to that person, who fills it in (not an "employee concerned").
+        $this->post(route('forms.distribute', $this->rh1), ['user_ids' => [$manager->id], 'as' => 'filler'])->assertRedirect(route('dossiers.index'));
+        $dossier = Dossier::latest('created_at')->first();
+        $this->assertSame($manager->id, $dossier->requester_id);
+        $this->assertNull($dossier->employee_id);
+    }
 }

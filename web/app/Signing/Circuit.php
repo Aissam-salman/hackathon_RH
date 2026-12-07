@@ -42,9 +42,14 @@ final class Circuit
     /**
      * @param  array<string, int>  $designations  workflow step id => contact id, for "designate" steps
      */
-    public static function review(Dossier $dossier, User $reviewer, ReviewDecision $decision, ?string $comment, array $designations = []): void
+    /**
+     * @param  bool  $requesterSignsNow  the person approving also filled in the form and has just clicked
+     *                                   "Soumettre et lancer les signatures": that explicit click is their
+     *                                   signature as requester, so no e-mail is sent to them to sign their own form
+     */
+    public static function review(Dossier $dossier, User $reviewer, ReviewDecision $decision, ?string $comment, array $designations = [], bool $requesterSignsNow = false): void
     {
-        DB::transaction(function () use ($dossier, $reviewer, $decision, $comment, $designations) {
+        DB::transaction(function () use ($dossier, $reviewer, $decision, $comment, $designations, $requesterSignsNow) {
             $dossier = Dossier::lockForUpdate()->findOrFail($dossier->id);
 
             if (! $dossier->state instanceof PendingValidation) {
@@ -78,8 +83,38 @@ final class Circuit
             }
 
             $dossier->state->transitionTo(PendingSignature::class);
-            self::activate($dossier->steps()->first());
+            $first = $dossier->steps()->first();
+
+            if ($requesterSignsNow && self::isRequesterStepSignableNow($dossier, $first, $reviewer)) {
+                $first->forceFill(['status' => StepStatus::Signed, 'invited_at' => now(), 'decided_at' => now()])->save();
+                AuditLog::record('step.signed', $dossier, $reviewer, [
+                    'position' => $first->position,
+                    'role' => $first->role_label,
+                    'signer_name' => $first->signer_name,
+                    'snapshot_sha256' => $snapshot->sha256,
+                    'via' => 'submission',
+                ]);
+                self::advanceAfter($dossier, $first);
+
+                return;
+            }
+
+            self::activate($first);
         });
+    }
+
+    /**
+     * The first step is the requester's own signature, the requester is the one approving now,
+     * and the step asks no question of its own.
+     */
+    private static function isRequesterStepSignableNow(Dossier $dossier, Step $step, User $user): bool
+    {
+        $workflowStep = $dossier->templateVersion->workflow['steps'][0] ?? [];
+
+        return ($workflowStep['signer_source'] ?? null) === 'requester'
+            && $dossier->requester_id === $user->id
+            && $step->signer_email === $user->email
+            && FormSchema::stepFields($dossier->templateVersion->schema, $step->template_step_id) === [];
     }
 
     /**
@@ -139,16 +174,7 @@ final class Circuit
                 return $step;
             }
 
-            $next = $dossier->steps()->where('position', '>', $step->position)->first();
-
-            if ($next) {
-                self::activate($next);
-            } else {
-                $dossier->forceFill(['completed_at' => now()])->save();
-                $dossier->state->transitionTo(Completed::class);
-                AuditLog::record('dossier.completed', $dossier);
-                DB::afterCommit(fn () => SafeNotify::send($dossier->requester, new DossierCompleted($dossier)));
-            }
+            self::advanceAfter($dossier, $step);
 
             return $step;
         });
@@ -202,6 +228,23 @@ final class Circuit
         $data = [...($content['data'] ?? []), ...$known];
 
         return Validator::make($data, RulesBuilder::rules($schema, $data, $step->template_step_id), [], RulesBuilder::attributes($schema))->validate();
+    }
+
+    /** Invites the next step, or completes the dossier after the last signature. */
+    private static function advanceAfter(Dossier $dossier, Step $step): void
+    {
+        $next = $dossier->steps()->where('position', '>', $step->position)->first();
+
+        if ($next) {
+            self::activate($next);
+
+            return;
+        }
+
+        $dossier->forceFill(['completed_at' => now()])->save();
+        $dossier->state->transitionTo(Completed::class);
+        AuditLog::record('dossier.completed', $dossier);
+        DB::afterCommit(fn () => SafeNotify::send($dossier->requester, new DossierCompleted($dossier)));
     }
 
     private static function activate(Step $step): void

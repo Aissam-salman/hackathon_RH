@@ -79,7 +79,11 @@ export interface WorkflowStep {
     confirmed: boolean;
 }
 
+export type FillerMode = 'at_launch' | 'employee' | 'person';
+
 export interface Workflow {
+    /** Who fills in the form: chosen at launch, the employee concerned, or always the same person. */
+    filler?: { mode: FillerMode; user_id: number | null };
     steps: WorkflowStep[];
 }
 

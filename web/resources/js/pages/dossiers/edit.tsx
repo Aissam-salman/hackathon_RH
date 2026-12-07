@@ -105,8 +105,8 @@ export default function DossierEdit({ dossier, schema, workflow, attachments: in
                             </CardHeader>
                             <CardContent className="space-y-4 text-sm">
                                 <p className="text-muted-foreground">
-                                    Vous validez ce formulaire : la soumission vaut validation. Votre approbation est enregistrée dans l'historique,
-                                    le contenu est figé et le premier signataire est invité.
+                                    En cliquant sur « Soumettre et signer », vous validez et signez ce formulaire. C'est enregistré dans l'historique,
+                                    le contenu est figé et le signataire suivant reçoit son e-mail.
                                 </p>
                                 {toDesignate.map((step) => (
                                     <div key={step.id} className="grid gap-2">
@@ -142,7 +142,7 @@ export default function DossierEdit({ dossier, schema, workflow, attachments: in
                         </Button>
                         <Button type="submit" variant="brand" disabled={form.processing}>
                             {action === 'submit' ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-                            {self_validation ? 'Soumettre et lancer les signatures' : 'Soumettre pour validation'}
+                            {self_validation ? 'Soumettre et signer' : 'Soumettre pour validation'}
                         </Button>
                     </div>
                 </form>

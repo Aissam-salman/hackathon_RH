@@ -19,6 +19,7 @@ export const historyLabels: Record<string, string> = {
 export function historyDetail(event: HistoryEvent): string | null {
     const p = event.payload ?? {};
     if (event.event === 'step.invited') return `${p.role} — ${p.email}`;
+    if (event.event === 'step.signed' && p.via === 'submission') return `${p.role} — ${p.signer_name}, en soumettant le formulaire`;
     if (event.event === 'step.signed' || event.event === 'step.refused') return `${p.role} — ${p.signer_name}`;
     if (typeof p.comment === 'string' && p.comment) return `« ${p.comment} »`;
     if (typeof p.reason === 'string' && p.reason) return `« ${p.reason} »`;

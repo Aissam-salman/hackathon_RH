@@ -228,9 +228,9 @@ class DossierController extends Controller
         });
 
         if ($validateNow) {
-            Circuit::review($dossier->fresh(), $request->user(), ReviewDecision::Approved, null, $designations);
+            Circuit::review($dossier->fresh(), $request->user(), ReviewDecision::Approved, null, $designations, requesterSignsNow: true);
 
-            return to_route('dossiers.show', $dossier)->with('success', 'Formulaire soumis et validé : le premier signataire a été invité.');
+            return to_route('dossiers.show', $dossier)->with('success', 'Formulaire soumis, validé et signé de votre part : le signataire suivant a été invité.');
         }
 
         return to_route('dossiers.show', $dossier)->with('success', 'Formulaire soumis : il attend maintenant sa validation.');

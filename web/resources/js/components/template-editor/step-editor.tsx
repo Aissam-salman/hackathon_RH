@@ -12,7 +12,7 @@ import { Segmented } from './segmented';
 
 const SOURCES: { value: WorkflowStep['signer_source']; label: string }[] = [
     { value: 'preset', label: 'Toujours la même personne' },
-    { value: 'requester', label: 'La personne qui remplit' },
+    { value: 'requester', label: 'La personne qui a rempli le formulaire' },
     { value: 'employee', label: 'Le salarié concerné' },
     { value: 'designate', label: 'Choisie par les RH à chaque dossier' },
 ];

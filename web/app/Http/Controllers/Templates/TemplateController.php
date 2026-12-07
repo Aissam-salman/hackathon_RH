@@ -40,6 +40,7 @@ class TemplateController extends Controller
             'draft_version_id' => $template->versions->firstWhere('status', TemplateVersionStatus::Draft)?->id,
             'has_employee_step' => collect($template->versions->firstWhere('status', TemplateVersionStatus::Published)?->workflow['steps'] ?? [])
                 ->contains('signer_source', 'employee'),
+            'filler' => self::filler($template->versions->firstWhere('status', TemplateVersionStatus::Published)?->workflow ?? []),
             'versions' => $template->versions->map(fn (TemplateVersion $v) => [
                 'id' => $v->id,
                 'number' => $v->number,
@@ -132,6 +133,20 @@ class TemplateController extends Controller
                 'status' => $v->status->value,
             ]),
         ]);
+    }
+
+    /**
+     * Who fills in forms launched from this template, with the person's name when fixed.
+     *
+     * @param  array<string, mixed>  $workflow
+     * @return array{mode: string, user: array{id: int, name: string}|null}
+     */
+    private static function filler(array $workflow): array
+    {
+        $mode = $workflow['filler']['mode'] ?? 'at_launch';
+        $user = $mode === 'person' ? User::find($workflow['filler']['user_id'] ?? null) : null;
+
+        return ['mode' => $user || $mode !== 'person' ? $mode : 'at_launch', 'user' => $user ? ['id' => $user->id, 'name' => $user->name] : null];
     }
 
     /** Permanent deletion, only for a template that no dossier uses: signed history is never lost (CDC 4.3). */

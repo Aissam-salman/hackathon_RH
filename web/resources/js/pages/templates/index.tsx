@@ -24,6 +24,7 @@ interface TemplateRow {
     published_version_id: number | null;
     draft_version_id: number | null;
     has_employee_step: boolean;
+    filler: { mode: 'at_launch' | 'employee' | 'person'; user: { id: number; name: string } | null };
 }
 
 interface ImportRow {
@@ -240,7 +241,9 @@ const NO_EMPLOYEE = 'none';
 
 /** One question: who fills in the form? Me, or one or more people who receive it by e-mail. */
 function LaunchDialog({ template, people, onClose }: { template: TemplateRow; people: Person[]; onClose: () => void }) {
-    const [who, setWho] = useState<'me' | 'others'>('me');
+    const mode = template.filler.mode;
+    // A template filled by the employee concerned goes straight to choosing the employees.
+    const [who, setWho] = useState<'me' | 'others'>(mode === 'employee' ? 'others' : 'me');
     const [selected, setSelected] = useState<number[]>([]);
     const [employee, setEmployee] = useState(NO_EMPLOYEE);
     const [search, setSearch] = useState('');
@@ -268,18 +271,58 @@ function LaunchDialog({ template, people, onClose }: { template: TemplateRow; pe
             setError('Choisissez au moins une personne.');
             return;
         }
-        router.post(route('forms.distribute', template.id), { user_ids: selected }, options);
+        const as = mode === 'employee' || template.has_employee_step ? 'employee' : 'filler';
+        router.post(route('forms.distribute', template.id), { user_ids: selected, as }, options);
     };
+
+    if (mode === 'person' && template.filler.user) {
+        const filler = template.filler.user;
+        return (
+            <Dialog open onOpenChange={(open) => !open && onClose()}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Lancer « {template.name} »</DialogTitle>
+                        <DialogDescription>
+                            Ce formulaire est rempli par <strong>{filler.name}</strong>, qui le reçoit par e-mail. Les signatures suivront
+                            automatiquement.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button variant="outline" onClick={onClose} disabled={processing}>
+                            Annuler
+                        </Button>
+                        <Button
+                            variant="brand"
+                            disabled={processing}
+                            onClick={() =>
+                                router.post(
+                                    route('forms.distribute', template.id),
+                                    { user_ids: [filler.id], as: 'filler' },
+                                    { onStart: () => setProcessing(true), onFinish: () => setProcessing(false), onSuccess: onClose },
+                                )
+                            }
+                        >
+                            <Send className="size-4" /> Envoyer à {filler.name}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        );
+    }
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Lancer « {template.name} »</DialogTitle>
-                    <DialogDescription>Qui remplit le formulaire ? Les signatures suivront automatiquement, dans l'ordre prévu.</DialogDescription>
+                    <DialogDescription>
+                        {mode === 'employee'
+                            ? 'Choisissez les salariés : chacun reçoit son formulaire par e-mail. Les signatures suivront automatiquement.'
+                            : "Qui remplit le formulaire ? Les signatures suivront automatiquement, dans l'ordre prévu."}
+                    </DialogDescription>
                 </DialogHeader>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className={cn('grid grid-cols-2 gap-3', mode === 'employee' && 'hidden')}>
                     {(
                         [
                             ['me', User, 'Moi', 'Je le remplis maintenant'],

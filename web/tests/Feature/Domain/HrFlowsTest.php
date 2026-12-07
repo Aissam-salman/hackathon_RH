@@ -3,6 +3,7 @@
 namespace Tests\Feature\Domain;
 
 use App\Enums\ReviewDecision;
+use App\Enums\StepStatus;
 use App\Models\Contact;
 use App\Models\Dossier;
 use App\Models\FormTemplate;
@@ -147,7 +148,15 @@ class HrFlowsTest extends TestCase
         $this->assertSame(ReviewDecision::Approved, $review->decision);
         $this->assertSame($this->hr->id, $review->reviewer_id);
         Notification::assertNotSentTo($this->hr, FormAwaitingValidation::class);
-        Notification::assertSentOnDemandTimes(SignatureRequested::class, 1);
+
+        // HR filled in the form: her click is her requester signature, the first e-mail goes to the director.
+        $steps = $dossier->fresh()->steps;
+        $this->assertSame(StepStatus::Signed, $steps[0]->status);
+        $this->assertSame(StepStatus::Invited, $steps[1]->status);
+        $invited = Notification::sent(new AnonymousNotifiable, SignatureRequested::class);
+        $this->assertCount(1, $invited);
+        $this->assertSame('directeur@hackrh.local', $invited->first()->step->signer_email);
+        $this->assertSame('submission', $dossier->auditEvents()->where('event', 'step.signed')->first()->payload['via']);
     }
 
     public function test_self_validation_without_designation_does_not_submit(): void

@@ -53,6 +53,8 @@ class TemplateVersionController extends Controller
             ] : null,
             'contacts' => Contact::orderBy('name')->get(['id', 'name', 'email', 'job_title']),
             'validators' => User::role(['admin', 'rh', 'validator'])->orderBy('name')->get(['id', 'name', 'email']),
+            // Anyone with an account can be the person who fills in the form.
+            'people' => User::orderBy('name')->get(['id', 'name', 'email']),
             'has_draft' => $version->template->versions()->where('status', TemplateVersionStatus::Draft)->value('id'),
         ]);
     }
@@ -82,11 +84,20 @@ class TemplateVersionController extends Controller
             'schema.sections' => ['array'],
             'workflow' => ['required', 'array'],
             'workflow.steps' => ['array'],
+            // Who fills in the form: chosen at launch, the employee concerned, or always the same person.
+            'workflow.filler.mode' => ['nullable', Rule::in(['at_launch', 'employee', 'person'])],
+            'workflow.filler.user_id' => ['nullable', 'integer', Rule::exists('users', 'id'), 'required_if:workflow.filler.mode,person'],
             'validator_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
+        ], [
+            'workflow.filler.user_id.required_if' => 'Choisissez la personne qui remplit ce formulaire.',
         ]);
 
         $schema = ['version' => 1, ...$validated['schema'], 'sections' => array_values($validated['schema']['sections'] ?? [])];
-        $workflow = ['steps' => array_values($validated['workflow']['steps'] ?? [])];
+        $filler = $validated['workflow']['filler'] ?? ['mode' => 'at_launch'];
+        $workflow = [
+            'filler' => ['mode' => $filler['mode'] ?? 'at_launch', 'user_id' => ($filler['mode'] ?? null) === 'person' ? (int) $filler['user_id'] : null],
+            'steps' => array_values($validated['workflow']['steps'] ?? []),
+        ];
 
         $version->update(['schema' => $schema, 'workflow' => $workflow, 'validator_id' => $validated['validator_id'] ?? null]);
         $version->template->update(['name' => $schema['title']]);

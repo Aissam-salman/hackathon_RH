@@ -18,4 +18,9 @@ export default defineConfig({
     esbuild: {
         jsx: 'automatic',
     },
+    server: {
+        // Files are edited on the host and served from a container: file events do not
+        // always cross the bind mount, so poll for changes to keep hot reload reliable.
+        watch: { usePolling: true, interval: 300 },
+    },
 });
