@@ -37,7 +37,7 @@ const STEPS: Record<StepId, Step> = {
         title: 'Importez un formulaire Word',
         body: (
             <>
-                <p>Cliquez sur « Importer des Word » et choisissez un formulaire vierge.</p>
+                <p>Glissez un formulaire Word vierge dans la zone en pointillés, ou cliquez dessus pour le choisir.</p>
                 <p className="text-muted-foreground">Pas de fichier sous la main ? Prenez notre exemple ci-dessous.</p>
             </>
         ),

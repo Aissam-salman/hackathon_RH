@@ -18,7 +18,6 @@ import {
     Archive,
     ArchiveRestore,
     ChevronDown,
-    FileText,
     FileUp,
     LoaderCircle,
     MoreHorizontal,
@@ -90,31 +89,42 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Modèles" />
             <div className="mx-auto w-full max-w-5xl space-y-6 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h1 className="page-title">Modèles</h1>
-                        <p className="text-muted-foreground">
-                            Importez ou glissez-déposez un ou plusieurs formulaires Word (jusqu'à 10 à la fois), puis lancez-les pour les faire
-                            remplir et signer.
-                        </p>
-                    </div>
-                    <input
-                        ref={input}
-                        type="file"
-                        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => {
-                            const files = Array.from(e.target.files ?? []);
-                            if (files.length > 0) pickFiles(files);
-                            e.target.value = '';
-                        }}
-                    />
-                    <Button variant="brand" size="lg" onClick={() => input.current?.click()} disabled={upload.processing} data-tour="import">
-                        {upload.processing ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}
-                        Importer des Word
-                    </Button>
+                <div>
+                    <h1 className="page-title">Modèles</h1>
+                    <p className="text-muted-foreground">Importez vos formulaires Word, puis lancez-les pour les faire remplir et signer.</p>
                 </div>
+
+                <input
+                    ref={input}
+                    type="file"
+                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []);
+                        if (files.length > 0) pickFiles(files);
+                        e.target.value = '';
+                    }}
+                />
+                {/* Drop zone: drag Word files here (or anywhere on the page), or click to browse. */}
+                <button
+                    type="button"
+                    data-tour="import"
+                    onClick={() => input.current?.click()}
+                    disabled={upload.processing}
+                    className="group hover:border-brand-yellow focus-visible:border-brand-yellow hover:bg-brand-mist/40 flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors outline-none disabled:cursor-wait disabled:opacity-70 dark:hover:bg-white/5"
+                >
+                    <span className="bg-brand-yellow text-brand-ink flex size-12 items-center justify-center rounded-full transition-transform group-hover:scale-105">
+                        {upload.processing ? <LoaderCircle className="size-6 animate-spin" /> : <FileUp className="size-6" />}
+                    </span>
+                    <span className="text-base font-semibold">
+                        {upload.processing ? 'Envoi en cours…' : 'Glissez-déposez vos formulaires Word ici'}
+                    </span>
+                    <span className="text-muted-foreground text-sm">
+                        ou <span className="text-foreground font-medium underline underline-offset-4">parcourez vos fichiers</span> · .docx, jusqu'à
+                        10 à la fois
+                    </span>
+                </button>
 
                 <InputError message={uploadError ?? dropError ?? undefined} />
                 <FlashMessage />
@@ -153,13 +163,7 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                     </Link>
                 ))}
 
-                {active.length === 0 && imports.length === 0 ? (
-                    <div className="text-muted-foreground flex flex-col items-center gap-3 rounded-lg border border-dashed py-16 text-center">
-                        <FileText className="size-8" />
-                        <p>Aucun modèle pour le moment.</p>
-                        <p className="text-sm">Importez votre premier formulaire Word, ou glissez-le directement sur cette page.</p>
-                    </div>
-                ) : (
+                {active.length > 0 && (
                     <ul className="divide-y rounded-lg border">
                         {active.map((template) => (
                             <TemplateItem key={template.id} template={template} onLaunch={() => setLaunching(template)} />

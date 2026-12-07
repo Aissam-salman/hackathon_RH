@@ -113,7 +113,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                     </div>
                 </section>
 
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 [&>*]:min-w-0">
                     {tiles.map((tile) => (
                         <Link
                             key={tile.label}
@@ -173,7 +173,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                     </Card>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-base">À faire</CardTitle>
