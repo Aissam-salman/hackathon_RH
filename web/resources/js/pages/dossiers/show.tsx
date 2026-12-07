@@ -1,5 +1,7 @@
 import { CircuitProgress } from '@/components/circuit-progress';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DossierHistory } from '@/components/dossier-history';
+import { DossierStepper } from '@/components/dossier-stepper';
 import { FlashMessage } from '@/components/flash-message';
 import { FormRenderer } from '@/components/form-renderer/form-renderer';
 import { ReviewPanel } from '@/components/review-panel';
@@ -14,6 +16,7 @@ import type { BreadcrumbItem } from '@/types';
 import type { CircuitStep, Contact, DossierPageProps, HistoryEvent, Review } from '@/types/dossier';
 import { Head, Link, router } from '@inertiajs/react';
 import { Ban, Pencil, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 
 interface ShowProps extends DossierPageProps {
     steps: CircuitStep[];
@@ -31,11 +34,9 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
     ];
     const lastReview = reviews[0];
 
-    const cancel = () => {
-        const reason = window.prompt("Motif de l'annulation (facultatif) :");
-        if (reason === null) return;
-        router.post(route('dossiers.cancel', dossier.id), { reason }, { preserveScroll: true });
-    };
+    const [confirmCancel, setConfirmCancel] = useState(false);
+    const cancel = (reason: string) =>
+        router.post(route('dossiers.cancel', dossier.id), { reason }, { preserveScroll: true, onFinish: () => setConfirmCancel(false) });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -68,7 +69,7 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
                                 </Button>
                             )}
                             {can.manage && (
-                                <Button variant="outline" onClick={cancel}>
+                                <Button variant="outline" onClick={() => setConfirmCancel(true)}>
                                     <Ban className="size-4" /> Annuler le dossier
                                 </Button>
                             )}
@@ -76,6 +77,24 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
                     </div>
 
                     <FlashMessage />
+
+                    <DossierStepper state={dossier.state.name} />
+
+                    <ConfirmDialog
+                        open={confirmCancel}
+                        onOpenChange={setConfirmCancel}
+                        title="Annuler ce dossier ?"
+                        description={
+                            <>
+                                <p>Les liens de signature encore actifs ne fonctionneront plus et aucune nouvelle signature ne sera possible.</p>
+                                <p>Le dossier et son historique restent consultables.</p>
+                            </>
+                        }
+                        reasonLabel="Motif de l'annulation (facultatif)"
+                        confirmLabel="Annuler le dossier"
+                        tone="danger"
+                        onConfirm={cancel}
+                    />
 
                     {lastReview?.decision === 'rejected' && (
                         <Alert variant="destructive">
@@ -97,16 +116,21 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
                         <CardContent className="space-y-4">
                             {steps.length > 0 ? <CircuitProgress steps={steps} canManage={can.manage} /> : <WorkflowSteps workflow={workflow} />}
                             {snapshot && (
-                                <div className="bg-muted/50 flex items-start gap-2 rounded-md p-2 text-xs">
+                                <div
+                                    className="bg-muted/50 flex items-start gap-2 rounded-md p-2 text-xs"
+                                    title={`Code de vérification : ${snapshot.sha256}`}
+                                >
                                     {snapshot.intact ? (
                                         <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
                                     ) : (
                                         <ShieldAlert className="size-4 shrink-0 text-red-600" />
                                     )}
                                     <div className="min-w-0">
-                                        <p className="font-medium">{snapshot.intact ? 'Version figée intacte' : 'Version figée altérée !'}</p>
-                                        <p className="text-muted-foreground truncate font-mono" title={snapshot.sha256}>
-                                            SHA-256 {snapshot.sha256}
+                                        <p className="font-medium">{snapshot.intact ? 'Document protégé' : 'Attention : document modifié !'}</p>
+                                        <p className="text-muted-foreground">
+                                            {snapshot.intact
+                                                ? 'Les signataires voient exactement la version validée ; toute modification serait détectée.'
+                                                : 'Le contenu ne correspond plus à la version validée. Contactez le service RH.'}
                                         </p>
                                     </div>
                                 </div>

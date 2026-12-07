@@ -1,14 +1,15 @@
+import { ImportProgress, type ImportState } from '@/components/import-progress';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { AlertCircle, LoaderCircle, RotateCw, Sparkles } from 'lucide-react';
+import { AlertCircle, RotateCw, Sparkles } from 'lucide-react';
 import { useEffect } from 'react';
 
 interface Props {
-    document: { id: number; name: string; status: 'pending' | 'analyzing' | 'done' | 'failed'; error: string | null; model: string | null };
+    document: ImportState & { id: number; name: string; error: string | null; model: string | null };
     proposals: { version_id: number; name: string; field_count: number; step_count: number; blockers: number; notes: string[]; status: string }[];
 }
 
@@ -22,7 +23,7 @@ export default function ImportShow({ document, proposals }: Props) {
     // When analysis runs on a queue worker, poll until it finishes.
     useEffect(() => {
         if (!running) return;
-        const timer = window.setInterval(() => router.reload({ only: ['document', 'proposals'] }), 3000);
+        const timer = window.setInterval(() => router.reload({ only: ['document', 'proposals'] }), 1500);
         return () => window.clearInterval(timer);
     }, [running]);
 
@@ -39,12 +40,7 @@ export default function ImportShow({ document, proposals }: Props) {
                     )}
                 </div>
 
-                {running && (
-                    <Alert>
-                        <LoaderCircle className="size-4 animate-spin" />
-                        <AlertDescription>Analyse en cours…</AlertDescription>
-                    </Alert>
-                )}
+                {running && <ImportProgress state={document} />}
 
                 {document.status === 'failed' && (
                     <Alert variant="destructive">
@@ -76,7 +72,7 @@ export default function ImportShow({ document, proposals }: Props) {
                                         <CardTitle className="text-base">{proposal.name}</CardTitle>
                                         <CardDescription>
                                             {proposal.field_count} champs · {proposal.step_count} étapes ·{' '}
-                                            {proposal.blockers > 0 ? `${proposal.blockers} point(s) à décider` : 'prêt à publier'}
+                                            {proposal.blockers > 0 ? `${proposal.blockers} point(s) à vérifier` : 'prêt à publier'}
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-3">

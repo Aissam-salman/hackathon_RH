@@ -8,7 +8,16 @@
 
 @theme {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+        'Montserrat', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Stelogy brand palette (read from stelogy.com stylesheet). */
+    --color-brand-ink: #222f33;
+    --color-brand-slate: #444753;
+    --color-brand-yellow: #fbe42b;
+    --color-brand-yellow-dark: #e6cf14;
+    --color-brand-gray: #646d70;
+    --color-brand-silver: #b2b6bf;
+    --color-brand-mist: #f0f0f0;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -77,74 +86,74 @@
 }
 
 :root {
-    --background: hsl(0, 0%, 100%);
-    --foreground: hsl(0, 0%, 3.9%);
-    --card: hsl(0, 0%, 100%);
-    --card-foreground: hsl(0, 0%, 3.9%);
-    --popover: hsl(0, 0%, 100%);
-    --popover-foreground: hsl(0, 0%, 3.9%);
-    --primary: hsl(0, 0%, 9%);
-    --primary-foreground: hsl(0, 0%, 98%);
-    --secondary: hsl(0, 0%, 96.1%);
-    --secondary-foreground: hsl(0, 0%, 9%);
-    --muted: hsl(0, 0%, 96.1%);
-    --muted-foreground: hsl(0, 0%, 45.1%);
-    --accent: hsl(0, 0%, 96.1%);
-    --accent-foreground: hsl(0, 0%, 9%);
-    --destructive: hsl(0, 84.2%, 60.2%);
-    --destructive-foreground: hsl(0, 0%, 98%);
-    --border: hsl(0, 0%, 92.8%);
-    --input: hsl(0, 0%, 89.8%);
-    --ring: hsl(0, 0%, 3.9%);
-    --chart-1: hsl(12, 76%, 61%);
-    --chart-2: hsl(173, 58%, 39%);
-    --chart-3: hsl(197, 37%, 24%);
-    --chart-4: hsl(43, 74%, 66%);
-    --chart-5: hsl(27, 87%, 67%);
+    --background: #ffffff;
+    --foreground: #222f33;
+    --card: #ffffff;
+    --card-foreground: #222f33;
+    --popover: #ffffff;
+    --popover-foreground: #222f33;
+    --primary: #222f33;
+    --primary-foreground: #ffffff;
+    --secondary: #f0f0f0;
+    --secondary-foreground: #222f33;
+    --muted: #f4f5f6;
+    --muted-foreground: #646d70;
+    --accent: #f0f0f0;
+    --accent-foreground: #222f33;
+    --destructive: #d92d20;
+    --destructive-foreground: #ffffff;
+    --border: #e3e5e8;
+    --input: #d5d8dc;
+    --ring: #222f33;
+    --chart-1: #222f33;
+    --chart-2: #fbe42b;
+    --chart-3: #646d70;
+    --chart-4: #73939e;
+    --chart-5: #b2b6bf;
     --radius: 0.5rem;
-    --sidebar-background: hsl(0, 0%, 98%);
-    --sidebar-foreground: hsl(240, 5.3%, 30%);
-    --sidebar-primary: hsl(0, 0%, 10%);
-    --sidebar-primary-foreground: hsl(0, 0%, 98%);
-    --sidebar-accent: hsl(0, 0%, 94%);
-    --sidebar-accent-foreground: hsl(0, 0%, 30%);
-    --sidebar-border: hsl(0, 0%, 91%);
-    --sidebar-ring: hsl(217.2, 91.2%, 59.8%);
+    --sidebar-background: #222f33;
+    --sidebar-foreground: rgba(255, 255, 255, 0.82);
+    --sidebar-primary: #fbe42b;
+    --sidebar-primary-foreground: #222f33;
+    --sidebar-accent: #2f3e43;
+    --sidebar-accent-foreground: #fbe42b;
+    --sidebar-border: #34444a;
+    --sidebar-ring: #fbe42b;
 }
 
 .dark {
-    --background: hsl(0, 0%, 3.9%);
-    --foreground: hsl(0, 0%, 98%);
-    --card: hsl(0, 0%, 3.9%);
-    --card-foreground: hsl(0, 0%, 98%);
-    --popover: hsl(0, 0%, 3.9%);
-    --popover-foreground: hsl(0, 0%, 98%);
-    --primary: hsl(0, 0%, 98%);
-    --primary-foreground: hsl(0, 0%, 9%);
-    --secondary: hsl(0, 0%, 14.9%);
-    --secondary-foreground: hsl(0, 0%, 98%);
-    --muted: hsl(0, 0%, 6.9%);
-    --muted-foreground: hsl(0, 0%, 63.9%);
-    --accent: hsl(0, 0%, 14.9%);
-    --accent-foreground: hsl(0, 0%, 98%);
-    --destructive: hsl(0, 84%, 60%);
-    --destructive-foreground: hsl(0, 0%, 98%);
-    --border: hsl(0, 0%, 14.9%);
-    --input: hsl(0, 0%, 14.9%);
-    --ring: hsl(0, 0%, 83.1%);
-    --chart-1: hsl(220, 70%, 50%);
-    --chart-2: hsl(160, 60%, 45%);
-    --chart-3: hsl(30, 80%, 55%);
-    --chart-4: hsl(280, 65%, 60%);
-    --chart-5: hsl(340, 75%, 55%);
-    --sidebar-background: hsl(0, 0%, 7%);
-    --sidebar-foreground: hsl(0, 0%, 80%);
-    --sidebar-primary: hsl(360, 100%, 100%);
-    --sidebar-primary-foreground: hsl(0, 0%, 100%);
-    --sidebar-accent: hsl(0, 0%, 15.9%);
-    --sidebar-accent-foreground: hsl(240, 4.8%, 95.9%);
-    --sidebar-border: hsl(0, 0%, 15.9%);
-    --sidebar-ring: hsl(217.2, 91.2%, 59.8%);
+    --background: #182124;
+    --foreground: #f0f0f0;
+    --card: #1e292d;
+    --card-foreground: #f0f0f0;
+    --popover: #1e292d;
+    --popover-foreground: #f0f0f0;
+    --primary: #fbe42b;
+    --primary-foreground: #222f33;
+    --secondary: #2a3639;
+    --secondary-foreground: #f0f0f0;
+    --muted: #222f33;
+    --muted-foreground: #b2b6bf;
+    --accent: #2a3639;
+    --accent-foreground: #f0f0f0;
+    --destructive: #f04438;
+    --destructive-foreground: #ffffff;
+    --border: #2f3c40;
+    --input: #3a474b;
+    --ring: #fbe42b;
+    --chart-1: #fbe42b;
+    --chart-2: #73939e;
+    --chart-3: #b2b6bf;
+    --chart-4: #646d70;
+    --chart-5: #f0f0f0;
+    --sidebar-background: #121a1c;
+    --sidebar-foreground: rgba(255, 255, 255, 0.82);
+    --sidebar-primary: #fbe42b;
+    --sidebar-primary-foreground: #222f33;
+    --sidebar-accent: #222f33;
+    --sidebar-accent-foreground: #fbe42b;
+    --sidebar-border: #222f33;
+    --sidebar-ring: #fbe42b;
 }
 
 @layer base {

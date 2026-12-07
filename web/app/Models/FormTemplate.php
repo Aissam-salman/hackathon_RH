@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\TemplateVersionStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class FormTemplate extends Model
@@ -22,6 +23,12 @@ class FormTemplate extends Model
         return $this->hasOne(TemplateVersion::class)
             ->where('status', TemplateVersionStatus::Published)
             ->latestOfMany('number');
+    }
+
+    /** Dossiers created from any version of this template. */
+    public function dossiers(): HasManyThrough
+    {
+        return $this->hasManyThrough(Dossier::class, TemplateVersion::class);
     }
 
     public function nextVersionNumber(): int

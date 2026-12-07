@@ -33,7 +33,10 @@ interface Props {
     employees: Employee[];
 }
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Nouveau dossier', href: '/forms' }];
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: 'Dossiers', href: '/dossiers' },
+    { title: 'Nouveau dossier', href: '/forms' },
+];
 const SELF = 'self';
 
 export default function FormsIndex({ templates, can_act_for_others, employees }: Props) {
@@ -83,7 +86,7 @@ export default function FormsIndex({ templates, can_act_for_others, employees }:
                                             <Send className="size-4" /> Envoyer à des salariés
                                         </Button>
                                     )}
-                                    <Button onClick={() => start(template)}>
+                                    <Button variant="brand" onClick={() => start(template)}>
                                         <PenLine className="size-4" /> Remplir
                                     </Button>
                                 </CardFooter>

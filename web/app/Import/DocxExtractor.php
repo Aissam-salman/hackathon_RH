@@ -24,6 +24,43 @@ final class DocxExtractor
 
     private int $tableCount = 0;
 
+    /**
+     * Splits an extracted text into one chunk per form when the document holds several
+     * (e.g. "Rh9 – Demande" then "Rh10 – Evaluation"), so that each form gets its own,
+     * complete LLM analysis instead of being merged or dropped (CDC 4.1).
+     *
+     * A form title is a top-level line (outside tables) starting with a form code such as "Rh10".
+     *
+     * @return list<array{title: string, text: string}>
+     */
+    public static function splitForms(string $text): array
+    {
+        $lines = explode("\n", $text);
+        $starts = [];
+
+        foreach ($lines as $i => $line) {
+            if (preg_match('/^(rh|form(ulaire)?)\s*\d+\b/iu', $line)) {
+                $starts[] = $i;
+            }
+        }
+
+        if (count($starts) < 2) {
+            return [['title' => trim($lines[$starts[0] ?? 0] ?? ''), 'text' => $text]];
+        }
+
+        $chunks = [];
+        foreach ($starts as $n => $start) {
+            $from = $n === 0 ? 0 : $start;
+            $to = $starts[$n + 1] ?? count($lines);
+            $chunks[] = [
+                'title' => trim($lines[$start]),
+                'text' => trim(implode("\n", array_slice($lines, $from, $to - $from))),
+            ];
+        }
+
+        return $chunks;
+    }
+
     public function extract(string $path): string
     {
         $zip = new ZipArchive;

@@ -1,57 +1,47 @@
-import { NavFooter } from '@/components/nav-footer';
-import { NavMain } from '@/components/nav-main';
+import { NavMain, type NavSection } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
-import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, ClipboardCheck, FilePlus2, Folder, FolderOpen, LayoutGrid, LibraryBig } from 'lucide-react';
+import { ClipboardCheck, FolderOpen, LayoutDashboard, LibraryBig } from 'lucide-react';
 import AppLogo from './app-logo';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        url: '/dashboard',
-        icon: LayoutGrid,
-    },
-    {
-        title: 'Nouveau dossier',
-        url: '/forms',
-        icon: FilePlus2,
-    },
-    {
-        title: 'Dossiers',
-        url: '/dossiers',
-        icon: FolderOpen,
-    },
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        url: 'https://github.com/laravel/react-starter-kit',
-        icon: Folder,
-    },
-    {
-        title: 'Documentation',
-        url: 'https://laravel.com/docs/starter-kits',
-        icon: BookOpen,
-    },
-];
+interface NavProps {
+    nav: {
+        reviews: boolean;
+        templates: boolean;
+        counts: { reviews: number; drafts: number; templates: number };
+    } | null;
+    [key: string]: unknown;
+}
 
 export function AppSidebar() {
-    const { nav } = usePage<{ nav: { reviews: boolean; templates: boolean } }>().props;
-    const items: NavItem[] = [
-        ...mainNavItems,
-        ...(nav?.reviews ? [{ title: 'À valider', url: '/reviews', icon: ClipboardCheck }] : []),
-        ...(nav?.templates ? [{ title: 'Modèles', url: '/templates', icon: LibraryBig }] : []),
+    const { nav } = usePage<NavProps>().props;
+    const counts = nav?.counts ?? { reviews: 0, drafts: 0, templates: 0 };
+
+    const sections: NavSection[] = [
+        {
+            items: [
+                { title: 'Tableau de bord', url: '/dashboard', icon: LayoutDashboard },
+                // Creating a dossier starts from this page ("Nouveau dossier"), so there is a single entry.
+                { title: 'Dossiers', url: '/dossiers', icon: FolderOpen, badge: counts.drafts },
+            ],
+        },
     ];
+
+    if (nav?.reviews) {
+        sections.push({ label: 'Validation', items: [{ title: 'À valider', url: '/reviews', icon: ClipboardCheck, badge: counts.reviews }] });
+    }
+
+    if (nav?.templates) {
+        sections.push({ label: 'Administration', items: [{ title: 'Modèles', url: '/templates', icon: LibraryBig, badge: counts.templates }] });
+    }
 
     return (
         <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
+            <SidebarHeader className="border-sidebar-border border-b pb-3">
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
+                        <SidebarMenuButton size="lg" asChild className="hover:bg-transparent">
                             <Link href="/dashboard" prefetch>
                                 <AppLogo />
                             </Link>
@@ -60,12 +50,11 @@ export function AppSidebar() {
                 </SidebarMenu>
             </SidebarHeader>
 
-            <SidebarContent>
-                <NavMain items={items} />
+            <SidebarContent className="pt-2">
+                <NavMain sections={sections} />
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

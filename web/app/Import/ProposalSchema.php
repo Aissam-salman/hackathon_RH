@@ -98,10 +98,12 @@ Produce, in French for every label:
 1. forms: one entry per distinct form. If the document contains several forms (e.g. a request and a separate evaluation), return them separately; never merge them.
 2. For each form: sections grouping the fields in document order, then the validation/signature steps, then notes.
 
+Coverage: propose a field for EVERY place the form asks for information (each "(vide)" cell next to a label, each checkbox group, each "[zone de saisie]"), from the first line to the last. Do not stop early and do not summarise.
+
 Fields:
 - id: short snake_case English identifier, unique within the form.
 - type: text, textarea (long free text), email, date, number, money (amounts, salaries, costs), boolean (a single Oui/Non pair), choice (a group of checkboxes with labels), table (a grid of answers, e.g. current/desired salary, or an evaluation grid with fixed rows), file (attachments such as "joindre le programme").
-- choice: list the options exactly as written. Set "multiple" to true or false ONLY when the document makes it explicit; otherwise null. Never assume a group is exclusive.
+- choice: ALWAYS list every option ("☐ CDI ☐ CDD – Durée : …" gives the options CDI, CDD, …), with labels exactly as written and a short snake_case value. Set "multiple" to true or false ONLY when the document makes it explicit; otherwise null. Never assume a group is exclusive.
 - An option followed by "Durée :" or "Autre :" needs a separate conditional text field (visible_if on that option).
 - table: give columns; give rows only when row labels are fixed by the document, otherwise an empty array.
 - required: "required" or "optional" only if the document states it; otherwise "unknown". You may infer, but an inference is not a fact of the document: mark certainty accordingly.
@@ -111,7 +113,7 @@ Fields:
 - Do not create fields for signature boxes, validation boxes or names of approvers: those are steps.
 
 Steps (validation/signature circuit):
-- One step per signature or validation box, in document reading order. The visual order is only a proposal.
+- One step per PERSON or ROLE, in document reading order. A "Validation X" block and a "Signature X" line for the same role X are ONE step, not two. The visual order is only a proposal.
 - kind: "signature" or "approval" only if clear; otherwise null.
 - signer_source: "requester" for the person filling in the form ("Signature du demandeur"); "employee" for the employee concerned ("Signature du salarié"); "preset" when a specific person is named; "designate" when only a role is given ("Directeur – Nom :").
 - signer_name: the name as written, or null. signer_email: ONLY an address literally present in the document for that person, otherwise null. A name is never an email address: never invent one.

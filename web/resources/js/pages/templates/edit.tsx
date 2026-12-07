@@ -114,11 +114,11 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                     <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex items-center gap-2">
                             <Badge variant={isDraft ? 'secondary' : 'default'}>
-                                {isDraft ? 'Brouillon' : version.status === 'published' ? 'Publié' : 'Archivé'} · v{version.number}
+                                {isDraft ? 'Brouillon' : version.status === 'published' ? 'Publié' : 'Ancienne version'} · version {version.number}
                             </Badge>
                             {version.model && (
                                 <span className="text-muted-foreground flex items-center gap-1 text-xs">
-                                    <Sparkles className="size-3" /> proposé par {version.model}
+                                    <Sparkles className="size-3" /> proposé par l'IA
                                 </span>
                             )}
                         </div>
@@ -138,7 +138,7 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                                 <Button variant="outline" onClick={() => save()} disabled={processing}>
                                     <Save className="size-4" /> Enregistrer
                                 </Button>
-                                <Button onClick={publish} disabled={processing || blockers.length > 0}>
+                                <Button variant="brand" onClick={publish} disabled={processing || blockers.length > 0}>
                                     <Rocket className="size-4" /> Publier
                                 </Button>
                             </>
@@ -165,7 +165,7 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                     (blockers.length > 0 ? (
                         <Alert className="border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40">
                             <AlertTriangle className="size-4" />
-                            <AlertTitle>{blockers.length} point(s) à décider avant publication</AlertTitle>
+                            <AlertTitle>Encore {blockers.length} point(s) à vérifier avant de publier</AlertTitle>
                             <AlertDescription>
                                 <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-4">
                                     {blockers.map((b, i) => (
@@ -177,7 +177,9 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                     ) : (
                         <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40">
                             <CheckCircle2 className="size-4" />
-                            <AlertDescription>Tous les éléments sont confirmés : le modèle peut être publié.</AlertDescription>
+                            <AlertDescription>
+                                Tout est vérifié : vous pouvez publier le formulaire. Il sera alors proposé dans « Nouveau dossier ».
+                            </AlertDescription>
                         </Alert>
                     ))}
 
@@ -191,7 +193,7 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2 text-base">
-                                <Sparkles className="size-4" /> Remarques de l'analyse
+                                <Sparkles className="size-4" /> Remarques de l'IA
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
@@ -208,9 +210,9 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                     {(
                         [
                             ['fields', `Champs${fieldIssues.size ? ` (${fieldIssues.size})` : ''}`],
-                            ['workflow', `Circuit${stepIssues ? ` (${stepIssues})` : ''}`],
+                            ['workflow', `Signatures${stepIssues ? ` (${stepIssues})` : ''}`],
                             ['preview', 'Aperçu'],
-                            ['source', 'Document source'],
+                            ['source', 'Document Word'],
                         ] as [Tab, string][]
                     ).map(([key, label]) => (
                         <button
@@ -378,9 +380,7 @@ export default function TemplateEdit({ template, version, source, contacts, vali
 
                 {tab === 'preview' && (
                     <div className="space-y-3">
-                        <p className="text-muted-foreground text-sm">
-                            Remplissez l'aperçu pour tester les conditions d'affichage. Rien n'est enregistré.
-                        </p>
+                        <p className="text-muted-foreground text-sm">Essayez le formulaire comme le ferait un salarié. Rien n'est enregistré.</p>
                         <FormRenderer
                             schema={schema}
                             values={previewValues}

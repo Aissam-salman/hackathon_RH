@@ -24,6 +24,22 @@ services:
         depends_on:
             - pgsql
             - mailpit
+    # Background jobs (Word analysis, emails). Same image as the app, started with `sail up`.
+    queue:
+        image: 'sail-8.5/app'
+        command: ['php', 'artisan', 'queue:work', '--tries=1', '--timeout=900', '--sleep=1']
+        restart: unless-stopped
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            - laravel.test
+            - pgsql
+            - mailpit
     pgsql:
         image: 'postgres:18-alpine'
         ports:

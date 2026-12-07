@@ -128,19 +128,19 @@ export function FieldEditor({ field, previousFields, onChange, onRemove, onMove,
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
-                        <Label className="w-28">Saisie</Label>
+                        <Label className="w-28">Réponse</Label>
                         <Segmented value={field.required} options={REQUIRED} onChange={(required) => set({ required })} />
                     </div>
 
                     {field.type === 'choice' && (
                         <>
                             <div className="flex flex-wrap items-center gap-3">
-                                <Label className="w-28">Sélection</Label>
+                                <Label className="w-28">Nombre de choix</Label>
                                 <Segmented
                                     value={field.multiple === true ? 'multiple' : field.multiple === false ? 'single' : 'unknown'}
                                     options={[
-                                        { value: 'single', label: 'Une seule réponse' },
-                                        { value: 'multiple', label: 'Plusieurs réponses' },
+                                        { value: 'single', label: 'Un seul' },
+                                        { value: 'multiple', label: 'Plusieurs' },
                                         { value: 'unknown', label: 'À décider', tone: 'warning' },
                                     ]}
                                     onChange={(v) => set({ multiple: v === 'unknown' ? null : v === 'multiple' })}
@@ -153,7 +153,7 @@ export function FieldEditor({ field, previousFields, onChange, onRemove, onMove,
                     {field.type === 'table' && <TableEditor field={field} onChange={set} />}
 
                     <div className="grid gap-1.5">
-                        <Label>Aide (facultatif)</Label>
+                        <Label>Texte d'aide affiché sous la question (facultatif)</Label>
                         <Input value={field.help ?? ''} onChange={(e) => set({ help: e.target.value || null })} />
                     </div>
 
@@ -166,7 +166,7 @@ export function FieldEditor({ field, previousFields, onChange, onRemove, onMove,
                     {field.certainty === 'uncertain' && (
                         <label className="flex items-center gap-2 rounded-md bg-amber-50 p-2 text-sm dark:bg-amber-950/40">
                             <Checkbox checked={field.confirmed === true} onCheckedChange={(c) => set({ confirmed: c === true })} />
-                            J'ai vérifié ce champ incertain par rapport au document.
+                            J'ai vérifié ce champ dans le document Word.
                         </label>
                     )}
                 </div>

@@ -52,11 +52,12 @@ Open http://localhost:8000.
 cd web
 alias sail='./vendor/bin/sail'   # add to your shell rc
 
-sail up -d                  # start containers
+sail up -d                  # start containers (app, queue worker, Postgres, Mailpit)
 sail npm run dev            # Vite with hot reload
-sail artisan queue:work     # process queued jobs (emails)
 sail down                   # stop containers
 ```
+
+Word analysis and emails run in the background `queue` container. After changing PHP code, restart it so it picks up the new code: `docker compose restart queue`.
 
 Other useful commands:
 

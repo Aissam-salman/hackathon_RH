@@ -89,7 +89,7 @@ export default function SignShow({ token, step, previous, snapshot }: SignProps)
 
                             {!refusing ? (
                                 <div className="grid gap-2">
-                                    <Button size="lg" onClick={() => decide('sign')} disabled={form.processing}>
+                                    <Button size="lg" variant="brand" onClick={() => decide('sign')} disabled={form.processing}>
                                         <Check className="size-4" /> Signer
                                     </Button>
                                     <Button variant="outline" onClick={() => setRefusing(true)} disabled={form.processing}>
@@ -133,7 +133,9 @@ export default function SignShow({ token, step, previous, snapshot }: SignProps)
 
                     <p className="text-muted-foreground flex items-start gap-2 text-xs">
                         <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-                        <span className="min-w-0 break-all">Empreinte du document : {snapshot.sha256}</span>
+                        <span className="min-w-0">
+                            Document protégé : il ne peut plus être modifié. Code de vérification {snapshot.sha256.slice(0, 12)}
+                        </span>
                     </p>
                 </aside>
             </div>

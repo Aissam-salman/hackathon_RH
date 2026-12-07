@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Dossiers\AttachmentController;
 use App\Http\Controllers\Dossiers\DistributionController;
 use App\Http\Controllers\Dossiers\DossierActionController;
@@ -11,16 +12,12 @@ use App\Http\Controllers\Templates\TemplateController;
 use App\Http\Controllers\Templates\TemplateVersionController;
 use App\Http\Middleware\SigningHeaders;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('welcome');
-})->name('home');
+// No marketing page: the app opens on the dashboard (guests are sent to the login page).
+Route::redirect('/', '/dashboard')->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
-    })->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('forms', FormCatalogController::class)->name('forms.index');
     Route::post('forms/{template}/dossiers', [DossierController::class, 'store'])->name('dossiers.store');
@@ -40,6 +37,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('templates', [TemplateController::class, 'index'])->name('templates.index');
     Route::post('templates/import', [TemplateController::class, 'import'])->name('templates.import');
+    Route::delete('templates/{template}', [TemplateController::class, 'destroy'])->name('templates.destroy');
+    Route::post('templates/{template}/archive', [TemplateController::class, 'archive'])->name('templates.archive');
+    Route::post('templates/{template}/restore', [TemplateController::class, 'restore'])->name('templates.restore');
     Route::get('imports/{document}', [TemplateController::class, 'showImport'])->name('imports.show');
     Route::post('imports/{document}/reanalyze', [TemplateController::class, 'reanalyze'])->name('imports.reanalyze');
     Route::get('versions/{version}/edit', [TemplateVersionController::class, 'edit'])->name('versions.edit');

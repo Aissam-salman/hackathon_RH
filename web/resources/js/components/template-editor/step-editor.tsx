@@ -11,10 +11,10 @@ import { CertaintyBadge, SourceQuote } from './certainty-badge';
 import { Segmented } from './segmented';
 
 const SOURCES: { value: WorkflowStep['signer_source']; label: string }[] = [
-    { value: 'preset', label: 'Personne fixe (annuaire)' },
+    { value: 'preset', label: 'Toujours la même personne' },
     { value: 'requester', label: 'La personne qui remplit' },
     { value: 'employee', label: 'Le salarié concerné' },
-    { value: 'designate', label: 'Désignée à la validation' },
+    { value: 'designate', label: 'Choisie par les RH à chaque dossier' },
 ];
 
 interface StepEditorProps {
@@ -70,7 +70,7 @@ export function StepEditor({ step, index, contacts, onChange, onRemove, onMove, 
             <SourceQuote source={step.source} />
 
             <div className="flex flex-wrap items-center gap-3">
-                <Label className="w-28">Nature</Label>
+                <Label className="w-28">Action</Label>
                 <Segmented
                     value={step.kind ?? 'unknown'}
                     options={[
@@ -83,7 +83,7 @@ export function StepEditor({ step, index, contacts, onChange, onRemove, onMove, 
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-                <Label className="w-28">Destinataire</Label>
+                <Label className="w-28">Qui ?</Label>
                 <Select
                     value={step.signer_source}
                     onValueChange={(source) =>
@@ -146,7 +146,7 @@ export function StepEditor({ step, index, contacts, onChange, onRemove, onMove, 
 
             <label className={cn('flex items-center gap-2 rounded-md p-2 text-sm', !step.confirmed && 'bg-amber-50 dark:bg-amber-950/40')}>
                 <Checkbox checked={step.confirmed} onCheckedChange={(c) => set({ confirmed: c === true })} />
-                Étape, position dans le circuit et destinataire confirmés.
+                J'ai vérifié cette étape : l'action, la personne et sa place dans l'ordre.
             </label>
         </div>
     );

@@ -1,7 +1,7 @@
 import { formatDateTime } from '@/lib/format';
 import type { HistoryEvent } from '@/types/dossier';
 
-const labels: Record<string, string> = {
+export const historyLabels: Record<string, string> = {
     'dossier.created': 'Dossier créé',
     'dossier.submitted': 'Formulaire soumis',
     'dossier.validated': 'Formulaire validé et figé',
@@ -13,9 +13,10 @@ const labels: Record<string, string> = {
     'step.refused': 'Signature refusée',
     'dossier.completed': 'Circuit terminé',
     'dossier.cancelled': 'Dossier annulé',
+    'dossier.distributed': 'Formulaire envoyé au salarié',
 };
 
-function detail(event: HistoryEvent): string | null {
+export function historyDetail(event: HistoryEvent): string | null {
     const p = event.payload ?? {};
     if (event.event === 'step.invited') return `${p.role} — ${p.email}`;
     if (event.event === 'step.signed' || event.event === 'step.refused') return `${p.role} — ${p.signer_name}`;
@@ -31,8 +32,8 @@ export function DossierHistory({ events }: { events: HistoryEvent[] }) {
             {events.map((event) => (
                 <li key={event.id} className="text-sm">
                     <span className="bg-background absolute -left-[5px] mt-1.5 size-2.5 rounded-full border" />
-                    <p className="font-medium">{labels[event.event] ?? event.event}</p>
-                    {detail(event) && <p className="text-muted-foreground">{detail(event)}</p>}
+                    <p className="font-medium">{historyLabels[event.event] ?? event.event}</p>
+                    {historyDetail(event) && <p className="text-muted-foreground">{historyDetail(event)}</p>}
                     <p className="text-muted-foreground text-xs">
                         {formatDateTime(event.occurred_at)}
                         {event.actor && ` · ${event.actor}`}

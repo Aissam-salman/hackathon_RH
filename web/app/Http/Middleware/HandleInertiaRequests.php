@@ -2,6 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\TemplateVersionStatus;
+use App\Models\Dossier;
+use App\Models\SourceDocument;
+use App\Models\TemplateVersion;
+use App\States\Dossier\Draft;
+use App\States\Dossier\PendingValidation;
+use App\States\Dossier\ValidationRejected;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -47,10 +54,18 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $request->user()?->getRoleNames() ?? [],
             ],
             'flash' => ['success' => $request->session()->get('success')],
-            'nav' => [
-                'reviews' => $request->user()?->hasAnyRole(['validator', 'rh', 'admin']) ?? false,
-                'templates' => $request->user()?->hasAnyRole(['rh', 'admin']) ?? false,
-            ],
+            // Lazily evaluated: menu visibility and counters for the sidebar.
+            'nav' => fn () => $request->user() ? [
+                'reviews' => $request->user()->hasAnyRole(['validator', 'rh', 'admin']),
+                'templates' => $request->user()->hasAnyRole(['rh', 'admin']),
+                'counts' => [
+                    'reviews' => Dossier::whereState('state', PendingValidation::class)->where('validator_id', $request->user()->id)->count(),
+                    'drafts' => Dossier::whereState('state', [Draft::class, ValidationRejected::class])->where('requester_id', $request->user()->id)->count(),
+                    'templates' => $request->user()->hasAnyRole(['rh', 'admin'])
+                        ? TemplateVersion::where('status', TemplateVersionStatus::Draft)->count() + SourceDocument::whereIn('status', ['pending', 'analyzing'])->count()
+                        : 0,
+                ],
+            ] : null,
         ]);
     }
 }

@@ -67,7 +67,7 @@ export function ReviewPanel({ dossierId, workflow, contacts }: { dossierId: stri
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                    <Button onClick={() => decide('approved')} disabled={form.processing}>
+                    <Button variant="brand" onClick={() => decide('approved')} disabled={form.processing}>
                         <Check className="size-4" /> Valider et lancer les signatures
                     </Button>
                     <Button variant="outline" onClick={() => decide('rejected')} disabled={form.processing}>

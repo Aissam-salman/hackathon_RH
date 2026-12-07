@@ -1,7 +1,8 @@
 import { cn } from '@/lib/utils';
 import type { Certainty } from '@/types/form-dsl';
 
-const labels: Record<Certainty, string> = { explicit: 'explicite', inferred: 'déduit', uncertain: 'incertain' };
+// Plain-language provenance for non-technical HR users.
+const labels: Record<Certainty, string> = { explicit: 'lu dans le document', inferred: "suggéré par l'IA", uncertain: 'à vérifier' };
 const tones: Record<Certainty, string> = {
     explicit: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200',
     inferred: 'bg-sky-100 text-sky-900 dark:bg-sky-900/40 dark:text-sky-200',
@@ -17,7 +18,7 @@ export function CertaintyBadge({ certainty }: { certainty?: Certainty }) {
 export function SourceQuote({ source }: { source?: string | null }) {
     if (!source) return null;
     return (
-        <blockquote className="text-muted-foreground border-l-2 pl-3 text-xs italic" title="Passage du document source">
+        <blockquote className="text-muted-foreground border-l-2 pl-3 text-xs italic" title="Passage du document Word">
             {source}
         </blockquote>
     );

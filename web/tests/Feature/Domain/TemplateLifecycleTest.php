@@ -1,0 +1,80 @@
+<?php
+
+namespace Tests\Feature\Domain;
+
+use App\Models\Dossier;
+use App\Models\FormTemplate;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class TemplateLifecycleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $hr;
+
+    private FormTemplate $rh1;
+
+    private FormTemplate $rh9;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(DatabaseSeeder::class);
+        $this->hr = User::where('email', 'rh@hackrh.local')->first();
+        $this->rh1 = FormTemplate::where('slug', 'rh1-demande-recrutement')->first();
+        $this->rh9 = FormTemplate::where('slug', 'rh9-demande-formation')->first();
+    }
+
+    private function useRh1(): Dossier
+    {
+        $this->actingAs($this->hr)->post(route('dossiers.store', $this->rh1));
+
+        return Dossier::latest('created_at')->first();
+    }
+
+    public function test_an_unused_template_can_be_deleted(): void
+    {
+        $this->actingAs($this->hr)->delete(route('templates.destroy', $this->rh9))->assertRedirect(route('templates.index'));
+
+        $this->assertNull(FormTemplate::find($this->rh9->id));
+    }
+
+    public function test_a_used_template_cannot_be_deleted(): void
+    {
+        $dossier = $this->useRh1();
+
+        $this->delete(route('templates.destroy', $this->rh1))->assertSessionHasErrors('template');
+
+        $this->assertNotNull(FormTemplate::find($this->rh1->id));
+        $this->get(route('dossiers.show', $dossier))->assertOk();
+    }
+
+    public function test_a_used_template_can_be_retired_then_restored(): void
+    {
+        $dossier = $this->useRh1();
+
+        $this->post(route('templates.archive', $this->rh1))->assertRedirect();
+
+        $this->get(route('forms.index'))->assertInertia(fn (Assert $page) => $page->has('templates', 1)->where('templates.0.name', 'Rh9 - Demande de formation'));
+        $this->get(route('dossiers.show', $dossier))->assertOk();
+        $this->get(route('templates.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('templates', fn ($templates) => collect($templates)->firstWhere('id', $this->rh1->id)['restorable'] === true));
+
+        $this->post(route('templates.restore', $this->rh1))->assertRedirect();
+        $this->get(route('forms.index'))->assertInertia(fn (Assert $page) => $page->has('templates', 2));
+    }
+
+    public function test_only_hr_and_admins_manage_templates(): void
+    {
+        $employee = User::where('email', 'paul.martin@hackrh.local')->first();
+
+        $this->actingAs($employee)->delete(route('templates.destroy', $this->rh9))->assertForbidden();
+        $this->actingAs($employee)->post(route('templates.archive', $this->rh9))->assertForbidden();
+        $this->assertNotNull(FormTemplate::find($this->rh9->id));
+    }
+}

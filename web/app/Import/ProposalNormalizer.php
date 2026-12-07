@@ -19,7 +19,7 @@ final class ProposalNormalizer
      * @param  array<string, mixed>  $form  one entry of the LLM "forms" array
      * @return array{schema: array<string, mixed>, workflow: array<string, mixed>, notes: list<string>}
      */
-    public function normalize(array $form, string $sourceText): array
+    public function normalize(array $form, string $sourceText, ?string $formText = null): array
     {
         $this->notes = array_values(array_filter($form['notes'] ?? [], 'is_string'));
         $usedIds = [];
@@ -43,6 +43,8 @@ final class ProposalNormalizer
                 ];
             }
         }
+
+        $this->checkCoverage(count($declared), $formText ?? $sourceText);
 
         $steps = [];
         $stepIds = [];
@@ -83,7 +85,13 @@ final class ProposalNormalizer
         }
 
         if ($type === 'choice') {
-            $out['options'] = $this->options($field['options'] ?? []);
+            $options = $field['options'] ?? [];
+            // Some models omit the options: recover them from the checkboxes of the source excerpt.
+            if ($options === [] && ($recovered = self::optionsFromSource($field['source'] ?? ''))) {
+                $options = $recovered;
+                $this->notes[] = "Options de « {$label} » reprises des cases du document : ".implode(', ', array_column($recovered, 'label')).'.';
+            }
+            $out['options'] = $this->options($options);
             $out['multiple'] = is_bool($field['multiple'] ?? null) ? $field['multiple'] : null;
         }
 
@@ -143,6 +151,17 @@ final class ProposalNormalizer
             $value = in_array(mb_strtolower($value), ['true', 'oui', 'yes', '1'], true);
         }
 
+        // Choice conditions must use option values; models often answer with the label ("CDD – Durée :").
+        if ($target['type'] === 'choice') {
+            $mapped = array_map(fn ($v) => is_string($v) ? $this->optionValue($target['options'] ?? [], $v) : null, (array) $value);
+            if (in_array(null, $mapped, true)) {
+                $this->notes[] = "Condition d'affichage de « {$label} » ignorée : la valeur ne correspond à aucune option de « {$target['label']} ».";
+
+                return null;
+            }
+            $value = $op === 'in' ? $mapped : $mapped[0];
+        }
+
         return $op === 'filled' ? ['field' => $target['id'], 'op' => 'filled'] : ['field' => $target['id'], 'op' => $op, 'value' => $value];
     }
 
@@ -178,6 +197,65 @@ final class ProposalNormalizer
             'source' => $step['source'] ?? null,
             'confirmed' => false,
         ];
+    }
+
+    /**
+     * Options written as checkboxes in a source excerpt: "☐ CDI ☐ CDD – Durée : ☐ Stage" → CDI, CDD, Stage.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public static function optionsFromSource(string $source): array
+    {
+        if (! str_contains($source, '☐')) {
+            return [];
+        }
+
+        $parts = array_slice(preg_split('/☐/u', $source), 1);
+
+        return array_values(array_filter(array_map(function (string $part) {
+            $label = trim(preg_replace('/\s*[–-]\s*[^:]*:.*$|\s*:.*$|\s*\/\s*$/u', '', trim($part)));
+
+            return $label === '' ? null : ['value' => $label, 'label' => $label];
+        }, $parts)));
+    }
+
+    /**
+     * @param  list<array{value: string, label: string}>  $options
+     */
+    private function optionValue(array $options, string $candidate): ?string
+    {
+        $key = $this->slug($candidate);
+
+        foreach ($options as $option) {
+            if ($option['value'] === $candidate || $option['value'] === $key || $this->slug($option['label']) === $key) {
+                return $option['value'];
+            }
+        }
+
+        // "cdd_duree" → "cdd": a label followed by its sub-field prompt.
+        foreach ($options as $option) {
+            if (str_starts_with($key, $option['value'].'_') || str_starts_with($key, $this->slug($option['label']).'_')) {
+                return $option['value'];
+            }
+        }
+
+        return null;
+    }
+
+    /** Warns when the proposal covers clearly fewer fields than the form has places to fill in. */
+    private function checkCoverage(int $fieldCount, string $text): void
+    {
+        // Empty cells map roughly one-to-one to fields; checkboxes come in groups (≈ 2–3 boxes per question).
+        $expected = (int) round(preg_match_all('/\(vide\)|\[zone de saisie\]/u', $text) + mb_substr_count($text, '☐') / 2.5);
+
+        if ($expected > 0 && $fieldCount < $expected * 0.8) {
+            $this->notes[] = "Le document semble contenir environ {$expected} informations à saisir, mais seulement {$fieldCount} champs sont proposés : vérifiez qu'aucun champ ne manque (onglet « Document source »).";
+        }
+    }
+
+    private function slug(string $text): string
+    {
+        return Str::of(Str::ascii($text))->lower()->replaceMatches('/[^a-z0-9]+/', '_')->trim('_')->toString();
     }
 
     /**

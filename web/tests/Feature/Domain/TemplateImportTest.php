@@ -5,6 +5,7 @@ namespace Tests\Feature\Domain;
 use App\Enums\TemplateVersionStatus;
 use App\Import\DocxExtractor;
 use App\Import\InvalidDocument;
+use App\Import\ProposalNormalizer;
 use App\Models\FormTemplate;
 use App\Models\SourceDocument;
 use App\Models\TemplateVersion;
@@ -79,9 +80,18 @@ class TemplateImportTest extends TestCase
         ]];
     }
 
+    /** Answers like a model would: one form per call, matching the chunk it was given. */
     private function fakeLlm(): void
     {
-        Http::fake(['openrouter.ai/*' => Http::response(['choices' => [['message' => ['content' => json_encode($this->proposal())]]]])]);
+        Http::fake(['openrouter.ai/*' => fn ($request) => $this->llmAnswer($request)]);
+    }
+
+    private function llmAnswer($request)
+    {
+        $forms = $this->proposal()['forms'];
+        $form = str_contains($request['messages'][1]['content'], 'UNIQUEMENT le formulaire « Rh10') ? $forms[1] : $forms[0];
+
+        return Http::response(['choices' => [['message' => ['content' => json_encode(['forms' => [$form]])]]]]);
     }
 
     public function test_extracts_the_four_reference_documents(): void
@@ -144,8 +154,62 @@ class TemplateImportTest extends TestCase
         $this->assertEquals(['field' => 'dispositif', 'op' => 'eq', 'value' => 'autre'], $fields['autre']['visible_if']);
         $this->assertArrayNotHasKey('visible_if', $fields['ghost']);
 
-        Http::assertSent(fn ($request) => str_contains($request['messages'][1]['content'], 'Rh10 – Evaluation de la formation')
+        // The two forms of the document are analysed in two separate calls.
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => str_contains($request['messages'][1]['content'], 'UNIQUEMENT le formulaire « Rh9')
+            && ! str_contains($request['messages'][1]['content'], 'Evaluation de la formation')
             && $request['response_format']['type'] === 'json_schema');
+    }
+
+    public function test_splits_multi_form_documents_before_analysis(): void
+    {
+        $extractor = new DocxExtractor;
+
+        $chunks = DocxExtractor::splitForms($extractor->extract($this->fixture('Rh10 - Demande de formation.docx')));
+        $this->assertSame(['Rh9 – Demande de Formation', 'Rh10 – Evaluation de la formation'], array_column($chunks, 'title'));
+        $this->assertStringNotContainsString('Evaluation', $chunks[0]['text']);
+        $this->assertStringContainsString('Type de formation', $chunks[1]['text']);
+
+        $this->assertCount(1, DocxExtractor::splitForms($extractor->extract($this->fixture('Rh1  Formulaire interne - demande de recrutement STELOGY.docx'))));
+    }
+
+    public function test_recovers_missing_options_and_maps_conditions_to_them(): void
+    {
+        $this->assertSame(
+            ['CDI', 'CDD', 'Intérim', 'Alternance', 'Stage'],
+            array_column(ProposalNormalizer::optionsFromSource('Nature du contrat : | ☐ CDI ☐ CDD – Durée : ☐ Intérim – Durée : / ☐ Alternance ☐ Stage'), 'label'),
+        );
+
+        $field = fn (array $f) => array_merge(['help' => null, 'options' => [], 'multiple' => null, 'columns' => [], 'rows' => [], 'visible_if' => null, 'certainty' => 'explicit', 'required' => 'unknown', 'source' => ''], $f);
+        $result = (new ProposalNormalizer)->normalize([
+            'title' => 'T',
+            'sections' => [['id' => 's', 'title' => 'S', 'fields' => [
+                $field(['id' => 'contract_type', 'label' => 'Nature du contrat', 'type' => 'choice', 'source' => '☐ CDI ☐ CDD – Durée : ☐ Intérim – Durée :']),
+                $field(['id' => 'duration', 'label' => 'Durée', 'type' => 'text', 'visible_if' => ['field' => 'contract_type', 'op' => 'in', 'value' => null, 'values' => ['CDD – Durée :', 'Intérim – Durée :']]]),
+            ]]],
+            'steps' => [],
+            'notes' => [],
+        ], 'texte');
+
+        $fields = $result['schema']['sections'][0]['fields'];
+        $this->assertSame(['cdi', 'cdd', 'interim'], array_column($fields[0]['options'], 'value'));
+        $this->assertSame(['field' => 'contract_type', 'op' => 'in', 'value' => ['cdd', 'interim']], $fields[1]['visible_if']);
+    }
+
+    public function test_warns_when_fields_seem_to_be_missing(): void
+    {
+        $text = implode("\n", array_map(fn ($i) => "  L{$i}: Libellé {$i} | (vide)", range(1, 20)));
+        $result = (new ProposalNormalizer)->normalize([
+            'title' => 'T',
+            'sections' => [['id' => 's', 'title' => 'S', 'fields' => [[
+                'id' => 'a', 'label' => 'A', 'type' => 'text', 'required' => 'unknown', 'certainty' => 'explicit', 'source' => '',
+                'help' => null, 'options' => [], 'multiple' => null, 'columns' => [], 'rows' => [], 'visible_if' => null,
+            ]]]],
+            'steps' => [],
+            'notes' => [],
+        ], $text);
+
+        $this->assertStringContainsString('vérifiez qu\'aucun champ ne manque', implode(' ', $result['notes']));
     }
 
     public function test_an_email_written_in_the_document_is_kept(): void
@@ -161,9 +225,10 @@ class TemplateImportTest extends TestCase
 
     public function test_a_failed_analysis_keeps_the_document_and_can_be_retried(): void
     {
-        Http::fake(['openrouter.ai/*' => Http::sequence()
-            ->push(['error' => ['message' => 'Rate limited']], 429)
-            ->push(['choices' => [['message' => ['content' => json_encode($this->proposal())]]]])]);
+        $calls = 0;
+        Http::fake(['openrouter.ai/*' => function ($request) use (&$calls) {
+            return ++$calls === 1 ? Http::response(['error' => ['message' => 'Rate limited']], 429) : $this->llmAnswer($request);
+        }]);
 
         $this->actingAs($this->hr)->post(route('templates.import'), ['document' => $this->upload('Rh10 - Demande de formation.docx')]);
 

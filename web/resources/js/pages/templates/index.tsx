@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -6,9 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/format';
 import type { BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
-import { FileUp, LoaderCircle } from 'lucide-react';
-import { useRef } from 'react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Archive, ArchiveRestore, FileUp, LoaderCircle, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 
 interface VersionRow {
     id: number;
@@ -22,6 +23,9 @@ interface TemplateRow {
     id: number;
     name: string;
     description: string | null;
+    dossier_count: number;
+    listed: boolean;
+    restorable: boolean;
     versions: VersionRow[];
 }
 
@@ -69,7 +73,7 @@ export default function TemplatesIndex({ templates, imports }: { templates: Temp
                                 e.target.value = '';
                             }}
                         />
-                        <Button onClick={() => input.current?.click()} disabled={form.processing}>
+                        <Button variant="brand" onClick={() => input.current?.click()} disabled={form.processing}>
                             {form.processing ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}
                             {form.processing ? 'Analyse en cours…' : 'Importer un Word'}
                         </Button>
@@ -88,21 +92,32 @@ export default function TemplatesIndex({ templates, imports }: { templates: Temp
                     {templates.map((template) => (
                         <Card key={template.id}>
                             <CardHeader>
-                                <CardTitle className="text-base">{template.name}</CardTitle>
-                                {template.description && <CardDescription>{template.description}</CardDescription>}
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0 space-y-1">
+                                        <CardTitle className="text-base">{template.name}</CardTitle>
+                                        {template.description && <CardDescription>{template.description}</CardDescription>}
+                                        <p className="text-muted-foreground text-xs">
+                                            {template.dossier_count === 0
+                                                ? 'Aucun dossier créé avec ce modèle'
+                                                : `${template.dossier_count} dossier(s) créé(s) avec ce modèle`}
+                                            {!template.listed && template.versions.some((v) => v.status !== 'draft') && ' · retiré du catalogue'}
+                                        </p>
+                                    </div>
+                                    <TemplateActions template={template} />
+                                </div>
                             </CardHeader>
                             <CardContent>
                                 <ul className="divide-y text-sm">
                                     {template.versions.map((version) => (
                                         <li key={version.id} className="flex items-center justify-between gap-3 py-2">
                                             <div className="flex items-center gap-2">
-                                                <span className="font-medium">v{version.number}</span>
+                                                <span className="font-medium">Version {version.number}</span>
                                                 {version.status === 'published' && <Badge>Publiée</Badge>}
                                                 {version.status === 'draft' && <Badge variant="secondary">Brouillon</Badge>}
-                                                {version.status === 'archived' && <Badge variant="outline">Archivée</Badge>}
+                                                {version.status === 'archived' && <Badge variant="outline">Ancienne</Badge>}
                                                 {version.status === 'draft' && version.blockers > 0 && (
                                                     <span className="text-xs text-amber-700 dark:text-amber-400">
-                                                        {version.blockers} point(s) à décider
+                                                        {version.blockers} point(s) à vérifier
                                                     </span>
                                                 )}
                                                 {version.published_at && (
@@ -152,5 +167,66 @@ export default function TemplatesIndex({ templates, imports }: { templates: Temp
                 )}
             </div>
         </AppLayout>
+    );
+}
+
+/** Delete when unused; otherwise retire from the catalog so signed dossiers keep their history. */
+function TemplateActions({ template }: { template: TemplateRow }) {
+    const [confirm, setConfirm] = useState<'delete' | 'archive' | null>(null);
+    const [processing, setProcessing] = useState(false);
+    const options = { preserveScroll: true, onStart: () => setProcessing(true), onFinish: () => (setProcessing(false), setConfirm(null)) };
+
+    return (
+        <div className="flex shrink-0 gap-1">
+            {template.restorable && (
+                <Button variant="outline" size="sm" onClick={() => router.post(route('templates.restore', template.id), {}, options)}>
+                    <ArchiveRestore className="size-4" /> Remettre en service
+                </Button>
+            )}
+            {template.dossier_count > 0 ? (
+                template.listed && (
+                    <Button variant="ghost" size="sm" onClick={() => setConfirm('archive')}>
+                        <Archive className="size-4" /> Retirer
+                    </Button>
+                )
+            ) : (
+                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirm('delete')}>
+                    <Trash2 className="size-4" /> Supprimer
+                </Button>
+            )}
+
+            <ConfirmDialog
+                open={confirm === 'delete'}
+                onOpenChange={(open) => !open && setConfirm(null)}
+                title={`Supprimer « ${template.name} » ?`}
+                description={
+                    <>
+                        <p>Le modèle et toutes ses versions seront définitivement supprimés.</p>
+                        <p>Aucun dossier n'utilise ce modèle : rien d'autre n'est affecté.</p>
+                    </>
+                }
+                confirmLabel="Supprimer définitivement"
+                tone="danger"
+                processing={processing}
+                onConfirm={() => router.delete(route('templates.destroy', template.id), options)}
+            />
+            <ConfirmDialog
+                open={confirm === 'archive'}
+                onOpenChange={(open) => !open && setConfirm(null)}
+                title={`Retirer « ${template.name} » du catalogue ?`}
+                description={
+                    <>
+                        <p>Plus personne ne pourra créer de nouveau dossier avec ce modèle.</p>
+                        <p>
+                            Les {template.dossier_count} dossier(s) existant(s) et leurs signatures restent intacts. Vous pourrez remettre le modèle
+                            en service à tout moment.
+                        </p>
+                    </>
+                }
+                confirmLabel="Retirer du catalogue"
+                processing={processing}
+                onConfirm={() => router.post(route('templates.archive', template.id), {}, options)}
+            />
+        </div>
     );
 }

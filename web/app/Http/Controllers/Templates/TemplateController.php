@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Templates;
 
+use App\Audit\AuditLog;
 use App\Enums\TemplateVersionStatus;
 use App\Forms\FormSchema;
 use App\Http\Controllers\Controller;
@@ -12,6 +13,7 @@ use App\Models\TemplateVersion;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,10 +24,14 @@ class TemplateController extends Controller
     {
         Gate::authorize('manage-templates');
 
-        $templates = FormTemplate::with('versions')->latest('updated_at')->get()->map(fn (FormTemplate $template) => [
+        $templates = FormTemplate::with('versions')->withCount('dossiers')->latest('updated_at')->get()->map(fn (FormTemplate $template) => [
             'id' => $template->id,
             'name' => $template->name,
             'description' => $template->description,
+            'dossier_count' => $template->dossiers_count,
+            'listed' => $template->versions->contains('status', TemplateVersionStatus::Published),
+            'restorable' => ! $template->versions->contains('status', TemplateVersionStatus::Published)
+                && $template->versions->contains('status', TemplateVersionStatus::Archived),
             'versions' => $template->versions->map(fn (TemplateVersion $v) => [
                 'id' => $v->id,
                 'number' => $v->number,
@@ -67,6 +73,7 @@ class TemplateController extends Controller
             'sha256' => hash_file('sha256', $file->getRealPath()),
             'uploaded_by' => $request->user()->id,
             'status' => 'pending',
+            'stage' => 'En file d\'attente',
         ]);
 
         AnalyzeSourceDocument::dispatch($document->id);
@@ -88,6 +95,13 @@ class TemplateController extends Controller
                 'error' => $document->error,
                 'model' => $document->model,
                 'analyzed_at' => $document->analyzed_at?->toIso8601String(),
+                'progress' => $document->progress,
+                'stage' => $document->stage,
+                'fields_detected' => $document->fields_detected,
+                'estimated_seconds' => $document->estimated_seconds,
+                'started_at' => $document->started_at?->toIso8601String(),
+                'server_now' => now()->toIso8601String(),
+                'size' => $document->size,
             ],
             'proposals' => $document->versions->map(fn (TemplateVersion $v) => [
                 'version_id' => $v->id,
@@ -101,11 +115,51 @@ class TemplateController extends Controller
         ]);
     }
 
+    /** Permanent deletion, only for a template that no dossier uses: signed history is never lost (CDC 4.3). */
+    public function destroy(Request $request, FormTemplate $template): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        if ($template->dossiers()->exists()) {
+            throw ValidationException::withMessages(['template' => 'Ce modèle a déjà servi à des dossiers : retirez-le du catalogue au lieu de le supprimer.']);
+        }
+
+        AuditLog::record('template.deleted', null, $request->user(), ['template_id' => $template->id, 'name' => $template->name]);
+        $template->delete();
+
+        return to_route('templates.index')->with('success', "Le modèle « {$template->name} » a été supprimé.");
+    }
+
+    /** No new dossiers from this template; existing dossiers and their history are untouched. */
+    public function archive(Request $request, FormTemplate $template): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        $template->versions()->where('status', TemplateVersionStatus::Published)->update(['status' => TemplateVersionStatus::Archived]);
+        AuditLog::record('template.archived', null, $request->user(), ['template_id' => $template->id]);
+
+        return back()->with('success', "« {$template->name} » n'est plus proposé pour de nouveaux dossiers.");
+    }
+
+    /** Puts the last published version back in the catalog. */
+    public function restore(Request $request, FormTemplate $template): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        abort_if($template->versions()->where('status', TemplateVersionStatus::Published)->exists(), 409);
+        $last = $template->versions()->where('status', TemplateVersionStatus::Archived)->whereNotNull('published_at')->reorder('number', 'desc')->firstOrFail();
+        $last->update(['status' => TemplateVersionStatus::Published]);
+        AuditLog::record('template.restored', null, $request->user(), ['template_id' => $template->id, 'number' => $last->number]);
+
+        return back()->with('success', "« {$template->name} » est de nouveau proposé.");
+    }
+
     public function reanalyze(SourceDocument $document): RedirectResponse
     {
         Gate::authorize('manage-templates');
 
         abort_if($document->status === 'analyzing', 409);
+        $document->forceFill(['status' => 'pending', 'progress' => 0, 'stage' => 'En file d\'attente', 'error' => null, 'started_at' => null])->save();
         AnalyzeSourceDocument::dispatch($document->id);
 
         return to_route('imports.show', $document);

@@ -1,13 +1,12 @@
-import AppLogoIcon from './app-logo-icon';
+import { BrandLogo, BrandMark } from '@/components/brand-logo';
 
 export default function AppLogo() {
     return (
         <>
-            <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-md">
-                <AppLogoIcon className="size-5 fill-current text-white dark:text-black" />
-            </div>
-            <div className="ml-1 grid flex-1 text-left text-sm">
-                <span className="mb-0.5 truncate leading-none font-semibold">Laravel Starter Kit</span>
+            <BrandMark className="hidden group-data-[collapsible=icon]:flex" />
+            <div className="flex flex-col gap-1 group-data-[collapsible=icon]:hidden">
+                <BrandLogo className="h-7" />
+                <span className="text-brand-yellow text-[10px] font-semibold tracking-[0.2em] uppercase">Formulaires RH</span>
             </div>
         </>
     );
