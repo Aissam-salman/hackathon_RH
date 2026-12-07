@@ -33,12 +33,11 @@ function welcome(name: string): TourStep {
             <>
                 <p>Stelogy RH remplace les formulaires Word imprimés, signés et scannés. Le circuit complet :</p>
                 <ol className="mt-3 space-y-2">
-                    {FLOW.map(({ icon: Icon, label }, index) => (
+                    {FLOW.map(({ icon: Icon, label }) => (
                         <li key={label} className="flex items-center gap-3">
-                            <span className="bg-brand-yellow text-brand-ink flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold">
-                                {index + 1}
+                            <span className="bg-brand-yellow text-brand-ink flex size-7 shrink-0 items-center justify-center rounded-full">
+                                <Icon className="size-3.5" />
                             </span>
-                            <Icon className="text-muted-foreground size-4 shrink-0" />
                             <span>{label}</span>
                         </li>
                     ))}
