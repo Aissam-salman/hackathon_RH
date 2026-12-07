@@ -1,10 +1,9 @@
 // Mirrors app/Forms/Condition.php and the visibility pass of app/Forms/RulesBuilder.php.
-import type { Condition, Field, FormData, FormSchema } from '@/types/form-dsl';
+import type { Condition, Field, FormSchema, FormValues } from '@/types/form-dsl';
 
-const isEmpty = (value: unknown): boolean =>
-    value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
 
-export function evaluateCondition(condition: Condition | null | undefined, data: FormData): boolean {
+export function evaluateCondition(condition: Condition | null | undefined, data: FormValues): boolean {
     if (!condition) return true;
     if ('all' in condition) return condition.all.every((c) => evaluateCondition(c, data));
     if ('any' in condition) return condition.any.some((c) => evaluateCondition(c, data));
@@ -36,8 +35,8 @@ export function schemaFields(schema: FormSchema): Field[] {
 }
 
 /** Ids of visible fields, in order. Hidden fields count as empty for later conditions. */
-export function visibleFieldIds(schema: FormSchema, data: FormData): Set<string> {
-    const effective: FormData = {};
+export function visibleFieldIds(schema: FormSchema, data: FormValues): Set<string> {
+    const effective: FormValues = {};
     const visible = new Set<string>();
 
     for (const field of schemaFields(schema)) {

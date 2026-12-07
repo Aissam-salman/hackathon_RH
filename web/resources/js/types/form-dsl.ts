@@ -10,11 +10,7 @@ export type Certainty = 'explicit' | 'inferred' | 'uncertain';
 
 export type ConditionOperator = 'eq' | 'neq' | 'in' | 'not_in' | 'contains' | 'filled' | 'empty';
 
-export type Condition =
-    | { field: string; op: ConditionOperator; value?: unknown }
-    | { all: Condition[] }
-    | { any: Condition[] }
-    | { not: Condition };
+export type Condition = { field: string; op: ConditionOperator; value?: unknown } | { all: Condition[] } | { any: Condition[] } | { not: Condition };
 
 export interface ChoiceOption {
     value: string;
@@ -85,4 +81,4 @@ export interface Workflow {
     steps: WorkflowStep[];
 }
 
-export type FormData = Record<string, unknown>;
+export type FormValues = Record<string, unknown>;
