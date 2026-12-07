@@ -25,6 +25,7 @@ interface TemplateRow {
     draft_version_id: number | null;
     has_employee_step: boolean;
     filler: { mode: 'at_launch' | 'employee' | 'person'; user: { id: number; name: string } | null };
+    self_service: boolean;
 }
 
 interface ImportRow {
@@ -170,11 +171,26 @@ function TemplateItem({ template, onLaunch }: { template: TemplateRow; onLaunch:
                 </div>
                 <p className="text-muted-foreground text-sm">
                     {template.dossier_count === 0 ? 'Jamais lancé' : `Lancé ${template.dossier_count} fois`}
+
                     {ready && template.draft_version_id && ' · modification en cours'}
                 </p>
             </div>
 
             <div className="flex items-center gap-2">
+                {ready && (
+                    <label
+                        className="text-muted-foreground mr-2 flex cursor-pointer items-center gap-2 text-sm"
+                        title="Les salariés le trouvent dans « Formulaires », le remplissent et vous l'envoient pour validation."
+                    >
+                        <Checkbox
+                            checked={template.self_service}
+                            onCheckedChange={(c) =>
+                                router.post(route('templates.self-service', template.id), { open: c === true }, { preserveScroll: true })
+                            }
+                        />
+                        Ouvert aux salariés
+                    </label>
+                )}
                 {ready && (
                     <Button variant="brand" onClick={onLaunch}>
                         <Play className="size-4" /> Lancer

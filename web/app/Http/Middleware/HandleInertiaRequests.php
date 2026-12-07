@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\TemplateVersionStatus;
 use App\Models\Dossier;
+use App\Models\FormTemplate;
 use App\Models\SourceDocument;
 use App\Models\TemplateVersion;
 use App\States\Dossier\Draft;
@@ -58,6 +59,8 @@ class HandleInertiaRequests extends Middleware
             'nav' => fn () => $request->user() ? [
                 'reviews' => $request->user()->hasAnyRole(['validator', 'rh', 'admin']),
                 'templates' => $request->user()->hasAnyRole(['rh', 'admin']),
+                // Self-service forms exist: show "Formulaires" to employees.
+                'catalog' => FormTemplate::where('self_service', true)->whereHas('publishedVersion')->exists(),
                 'counts' => [
                     'reviews' => Dossier::whereState('state', PendingValidation::class)->where('validator_id', $request->user()->id)->count(),
                     'drafts' => Dossier::whereState('state', [Draft::class, ValidationRejected::class])->where('requester_id', $request->user()->id)->count(),

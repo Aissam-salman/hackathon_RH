@@ -2,7 +2,7 @@ import { FlashMessage } from '@/components/flash-message';
 import { FormRenderer } from '@/components/form-renderer/form-renderer';
 import InputError from '@/components/input-error';
 import { StateBadge } from '@/components/state-badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { TimedAlert } from '@/components/timed-alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -15,7 +15,7 @@ import type { Attachment, Contact, DossierPageProps } from '@/types/dossier';
 import type { FormValues } from '@/types/form-dsl';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { Head, useForm } from '@inertiajs/react';
-import { AlertCircle, LoaderCircle, Save, Send } from 'lucide-react';
+import { LoaderCircle, Save, Send } from 'lucide-react';
 import { useState } from 'react';
 
 type DossierForm = { data: Record<string, FormDataConvertible>; validate_now: boolean; designations: Record<string, string> };
@@ -23,10 +23,24 @@ type DossierForm = { data: Record<string, FormDataConvertible>; validate_now: bo
 interface EditProps extends DossierPageProps {
     self_validation: boolean;
     contacts: Contact[];
+    suggested_designations: Record<string, number>;
 }
 
-export default function DossierEdit({ dossier, schema, workflow, attachments: initialAttachments, self_validation, contacts }: EditProps) {
-    const form = useForm<DossierForm>({ data: dossier.data as DossierForm['data'], validate_now: self_validation, designations: {} });
+export default function DossierEdit({
+    dossier,
+    schema,
+    workflow,
+    attachments: initialAttachments,
+    self_validation,
+    contacts,
+    suggested_designations,
+}: EditProps) {
+    const form = useForm<DossierForm>({
+        data: dossier.data as DossierForm['data'],
+        validate_now: self_validation,
+        // People pre-selected from the role directory; HR can still change them.
+        designations: Object.fromEntries(Object.entries(suggested_designations ?? {}).map(([k, v]) => [k, String(v)])),
+    });
     const toDesignate = self_validation ? workflow.steps.filter((step) => step.signer_source === 'designate') : [];
     const [attachments, setAttachments] = useState<Attachment[]>(initialAttachments);
     const [action, setAction] = useState<'save' | 'submit' | null>(null);
@@ -79,13 +93,9 @@ export default function DossierEdit({ dossier, schema, workflow, attachments: in
                     <FlashMessage />
 
                     {errorCount > 0 && (
-                        <Alert variant="destructive">
-                            <AlertCircle className="size-4" />
-                            <AlertTitle>Le formulaire ne peut pas encore être soumis</AlertTitle>
-                            <AlertDescription>
-                                {errorCount === 1 ? '1 champ à corriger' : `${errorCount} champs à corriger`}. Votre saisie a été conservée.
-                            </AlertDescription>
-                        </Alert>
+                        <TimedAlert tone="error" title="Le formulaire ne peut pas encore être soumis" resetKey={JSON.stringify(errors)}>
+                            {errorCount === 1 ? '1 champ à corriger' : `${errorCount} champs à corriger`}. Votre saisie a été conservée.
+                        </TimedAlert>
                     )}
 
                     <FormRenderer
@@ -142,7 +152,7 @@ export default function DossierEdit({ dossier, schema, workflow, attachments: in
                         </Button>
                         <Button type="submit" variant="brand" disabled={form.processing}>
                             {action === 'submit' ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-                            {self_validation ? 'Soumettre et signer' : 'Soumettre pour validation'}
+                            {self_validation ? 'Soumettre et signer' : 'Envoyer aux RH'}
                         </Button>
                     </div>
                 </form>

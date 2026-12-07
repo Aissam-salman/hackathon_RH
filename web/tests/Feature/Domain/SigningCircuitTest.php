@@ -44,15 +44,15 @@ class SigningCircuitTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         Notification::fake();
 
-        $this->requester = User::where('email', 'requester@hackrh.local')->first();
+        $this->requester = User::where('email', 'salarie1@hackrh.local')->first();
         // HR validates the forms built from the templates they publish.
-        $this->validator = User::where('email', 'rh@hackrh.local')->first();
-        $this->rh = User::where('email', 'rh@hackrh.local')->first();
+        $this->validator = User::where('email', 'rh1@hackrh.local')->first();
+        $this->rh = User::where('email', 'rh1@hackrh.local')->first();
     }
 
     private function submittedDossier(): Dossier
     {
-        $this->actingAs($this->requester)->post(route('dossiers.store', FormTemplate::first()));
+        $this->actingAs($this->requester)->post(route('dossiers.store', FormTemplate::where('slug', 'rh1-demande-recrutement')->first()));
         $dossier = Dossier::latest('created_at')->first();
 
         $this->post(route('dossiers.submit', $dossier), ['data' => [
@@ -68,7 +68,7 @@ class SigningCircuitTest extends TestCase
     private function approvedDossier(): Dossier
     {
         $dossier = $this->submittedDossier();
-        $director = Contact::where('email', 'directeur@hackrh.local')->first();
+        $director = Contact::where('email', 'directeur1@hackrh.local')->first();
 
         $this->actingAs($this->validator)
             ->post(route('reviews.store', $dossier), ['decision' => 'approved', 'designations' => ['director' => $director->id]])
@@ -110,8 +110,8 @@ class SigningCircuitTest extends TestCase
         $dossier = $this->submittedDossier();
 
         $this->actingAs($this->requester)->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
-        $this->actingAs(User::where('email', 'validator@hackrh.local')->first())->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
-        $this->actingAs(User::where('email', 'admin@hackrh.local')->first())->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs(User::where('email', 'validateur1@hackrh.local')->first())->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs(User::where('email', 'admin1@hackrh.local')->first())->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
     }
 
     public function test_rejected_validation_informs_the_requester_and_never_starts_signatures(): void
@@ -161,18 +161,18 @@ class SigningCircuitTest extends TestCase
 
         $steps = $dossier->steps;
         $this->assertSame(['Demandeur', 'Directeur', 'DRH', 'DAF'], $steps->pluck('role_label')->all());
-        $this->assertSame(['requester@hackrh.local', 'directeur@hackrh.local', 'drh@hackrh.local', 'daf@hackrh.local'], $steps->pluck('signer_email')->all());
+        $this->assertSame(['salarie1@hackrh.local', 'directeur1@hackrh.local', 'drh1@hackrh.local', 'daf1@hackrh.local'], $steps->pluck('signer_email')->all());
         $this->assertSame([StepStatus::Invited, StepStatus::Waiting, StepStatus::Waiting, StepStatus::Waiting], $steps->pluck('status')->all());
 
         Notification::assertSentOnDemandTimes(SignatureRequested::class, 1);
-        $this->assertCount(1, $this->linksSentTo('requester@hackrh.local'));
+        $this->assertCount(1, $this->linksSentTo('salarie1@hackrh.local'));
         $this->assertNotNull($steps->first()->last_sent_at);
     }
 
     public function test_opening_the_link_never_records_a_decision(): void
     {
         $dossier = $this->approvedDossier();
-        $link = $this->linkFor('requester@hackrh.local');
+        $link = $this->linkFor('salarie1@hackrh.local');
 
         $this->get($link)
             ->assertOk()
@@ -182,20 +182,20 @@ class SigningCircuitTest extends TestCase
         $this->assertStringContainsString('no-store', $this->get($link)->headers->get('Cache-Control'));
 
         $this->assertSame(StepStatus::Invited, $dossier->steps()->first()->status);
-        $this->assertCount(0, $this->linksSentTo('directeur@hackrh.local'));
+        $this->assertCount(0, $this->linksSentTo('directeur1@hackrh.local'));
     }
 
     public function test_full_sequential_circuit_completes_the_dossier(): void
     {
         $dossier = $this->approvedDossier();
 
-        foreach (['requester@hackrh.local', 'directeur@hackrh.local', 'drh@hackrh.local', 'daf@hackrh.local'] as $i => $email) {
+        foreach (['salarie1@hackrh.local', 'directeur1@hackrh.local', 'drh1@hackrh.local', 'daf1@hackrh.local'] as $i => $email) {
             $this->assertInstanceOf(PendingSignature::class, $dossier->fresh()->state);
             // The DAF answers "Prévu au budget" with their signature (signer field of the RH1 template).
-            $answers = $email === 'daf@hackrh.local' ? ['answers' => ['budgeted' => true]] : [];
+            $answers = $email === 'daf1@hackrh.local' ? ['answers' => ['budgeted' => true]] : [];
             $this->post($this->linkFor($email), ['decision' => 'sign', ...$answers])->assertRedirect(route('sign.done'));
 
-            $next = ['directeur@hackrh.local', 'drh@hackrh.local', 'daf@hackrh.local'][$i] ?? null;
+            $next = ['directeur1@hackrh.local', 'drh1@hackrh.local', 'daf1@hackrh.local'][$i] ?? null;
             if ($next) {
                 $this->assertCount(1, $this->linksSentTo($next), "Next signer {$next} must be invited exactly once.");
             }
@@ -212,21 +212,21 @@ class SigningCircuitTest extends TestCase
     public function test_a_used_link_cannot_sign_again_nor_reinvite(): void
     {
         $this->approvedDossier();
-        $link = $this->linkFor('requester@hackrh.local');
+        $link = $this->linkFor('salarie1@hackrh.local');
 
         $this->post($link, ['decision' => 'sign'])->assertRedirect(route('sign.done'));
         $this->post($link, ['decision' => 'sign'])->assertStatus(410);
         $this->get($link)->assertStatus(410);
 
-        $this->assertCount(1, $this->linksSentTo('directeur@hackrh.local'));
+        $this->assertCount(1, $this->linksSentTo('directeur1@hackrh.local'));
     }
 
     public function test_refusal_stops_the_circuit_and_informs_the_requester(): void
     {
         $dossier = $this->approvedDossier();
-        $this->post($this->linkFor('requester@hackrh.local'), ['decision' => 'sign']);
+        $this->post($this->linkFor('salarie1@hackrh.local'), ['decision' => 'sign']);
 
-        $this->post($this->linkFor('directeur@hackrh.local'), ['decision' => 'refuse', 'comment' => 'Pas de budget']);
+        $this->post($this->linkFor('directeur1@hackrh.local'), ['decision' => 'refuse', 'comment' => 'Pas de budget']);
 
         $dossier->refresh();
         $this->assertInstanceOf(SignatureRefusedState::class, $dossier->state);
@@ -235,14 +235,14 @@ class SigningCircuitTest extends TestCase
             $dossier->steps->pluck('status')->all(),
         );
         $this->assertSame('Pas de budget', $dossier->steps[1]->decision_comment);
-        $this->assertCount(0, $this->linksSentTo('drh@hackrh.local'));
+        $this->assertCount(0, $this->linksSentTo('drh1@hackrh.local'));
         Notification::assertSentTo($this->requester, SignatureRefused::class);
     }
 
     public function test_expired_links_are_refused(): void
     {
         $this->approvedDossier();
-        $link = $this->linkFor('requester@hackrh.local');
+        $link = $this->linkFor('salarie1@hackrh.local');
         SignToken::query()->update(['expires_at' => now()->subMinute()]);
 
         $this->get($link)->assertStatus(410);
@@ -252,16 +252,16 @@ class SigningCircuitTest extends TestCase
     public function test_resend_revokes_the_old_link_without_advancing(): void
     {
         $dossier = $this->approvedDossier();
-        $old = $this->linkFor('requester@hackrh.local');
+        $old = $this->linkFor('salarie1@hackrh.local');
 
         $this->actingAs($this->rh)->post(route('steps.resend', $dossier->steps()->first()))->assertSessionHasNoErrors();
-        $new = $this->linkFor('requester@hackrh.local');
+        $new = $this->linkFor('salarie1@hackrh.local');
 
         $this->assertNotSame($old, $new);
         $this->get($old)->assertStatus(410);
         $this->get($new)->assertOk();
         $this->assertSame(StepStatus::Invited, $dossier->steps()->first()->status);
-        $this->assertCount(0, $this->linksSentTo('directeur@hackrh.local'));
+        $this->assertCount(0, $this->linksSentTo('directeur1@hackrh.local'));
 
         $this->actingAs($this->requester)->post(route('steps.resend', $dossier->steps()->first()))->assertForbidden();
     }
@@ -269,7 +269,7 @@ class SigningCircuitTest extends TestCase
     public function test_cancellation_revokes_active_links(): void
     {
         $dossier = $this->approvedDossier();
-        $link = $this->linkFor('requester@hackrh.local');
+        $link = $this->linkFor('salarie1@hackrh.local');
 
         $this->actingAs($this->rh)->post(route('dossiers.cancel', $dossier), ['reason' => 'Poste gelé'])->assertSessionHasNoErrors();
 
@@ -301,10 +301,10 @@ class SigningCircuitTest extends TestCase
     public function test_the_daf_must_answer_budget_question_to_sign(): void
     {
         $dossier = $this->approvedDossier();
-        foreach (['requester@hackrh.local', 'directeur@hackrh.local', 'drh@hackrh.local'] as $email) {
+        foreach (['salarie1@hackrh.local', 'directeur1@hackrh.local', 'drh1@hackrh.local'] as $email) {
             $this->post($this->linkFor($email), ['decision' => 'sign']);
         }
-        $link = $this->linkFor('daf@hackrh.local');
+        $link = $this->linkFor('daf1@hackrh.local');
 
         $this->get($link)->assertInertia(fn ($page) => $page->has('fields', 1)->where('fields.0.id', 'budgeted'));
 
@@ -325,7 +325,15 @@ class SigningCircuitTest extends TestCase
     {
         $dossier = $this->approvedDossier();
 
-        $this->get($this->linkFor('requester@hackrh.local'))->assertInertia(fn ($page) => $page->has('fields', 0));
+        $this->get($this->linkFor('salarie1@hackrh.local'))->assertInertia(fn ($page) => $page->has('fields', 0));
         $this->assertArrayNotHasKey('budgeted', $dossier->latestSnapshot->content['data']);
+    }
+
+    public function test_people_to_designate_are_preselected_from_the_role_directory(): void
+    {
+        $dossier = $this->submittedDossier();
+
+        $this->actingAs($this->validator)->get(route('dossiers.show', $dossier))->assertInertia(fn ($page) => $page
+            ->where('suggested_designations.director', Contact::where('email', 'directeur1@hackrh.local')->value('id')));
     }
 }

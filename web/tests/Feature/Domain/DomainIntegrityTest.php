@@ -37,9 +37,9 @@ class DomainIntegrityTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->admin = User::where('email', 'admin@hackrh.local')->first();
-        $this->requester = User::where('email', 'requester@hackrh.local')->first();
-        $this->version = FormTemplate::first()->publishedVersion;
+        $this->admin = User::where('email', 'admin1@hackrh.local')->first();
+        $this->requester = User::where('email', 'salarie1@hackrh.local')->first();
+        $this->version = FormTemplate::where('slug', 'rh1-demande-recrutement')->first()->publishedVersion;
     }
 
     private function makeDossier(): Dossier
@@ -58,7 +58,7 @@ class DomainIntegrityTest extends TestCase
             'kind' => StepKind::Signature,
             'role_label' => 'DRH',
             'signer_name' => 'Franck FANGUEIRO',
-            'signer_email' => 'drh@hackrh.local',
+            'signer_email' => 'drh1@hackrh.local',
         ]);
     }
 
@@ -82,9 +82,9 @@ class DomainIntegrityTest extends TestCase
 
         $old = $this->version->fresh();
         $this->assertSame(TemplateVersionStatus::Archived, $old->status);
-        $this->assertSame('drh@hackrh.local', $old->workflow['steps'][2]['signer']['email']);
+        $this->assertSame('drh1@hackrh.local', $old->workflow['steps'][2]['signer']['email']);
         $this->assertSame($old->id, $dossier->fresh()->template_version_id);
-        $this->assertSame($draft->id, FormTemplate::first()->publishedVersion->id);
+        $this->assertSame($draft->id, FormTemplate::where('slug', 'rh1-demande-recrutement')->first()->publishedVersion->id);
     }
 
     public function test_dossier_starts_as_draft_and_only_allows_declared_transitions(): void
@@ -113,7 +113,7 @@ class DomainIntegrityTest extends TestCase
         $dossier = $this->makeDossier();
         AuditLog::record('dossier.created', $dossier, $this->requester, ['reference' => $dossier->reference]);
         $middle = AuditLog::record('dossier.submitted', $dossier, $this->requester);
-        AuditLog::record('step.signed', $dossier, ['type' => 'signer', 'label' => 'drh@hackrh.local']);
+        AuditLog::record('step.signed', $dossier, ['type' => 'signer', 'label' => 'drh1@hackrh.local']);
 
         $this->assertNull(AuditLog::firstBrokenEntry());
 

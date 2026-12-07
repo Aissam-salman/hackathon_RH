@@ -2,6 +2,7 @@ import { FlashMessage } from '@/components/flash-message';
 import { FormRenderer } from '@/components/form-renderer/form-renderer';
 import { FieldEditor } from '@/components/template-editor/field-editor';
 import { StepEditor } from '@/components/template-editor/step-editor';
+import { TimedAlert } from '@/components/timed-alert';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -155,9 +156,9 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                 )}
 
                 {errors.publish && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{errors.publish}</AlertDescription>
-                    </Alert>
+                    <TimedAlert tone="error" resetKey={errors.publish}>
+                        {errors.publish}
+                    </TimedAlert>
                 )}
 
                 <div className="flex gap-1 border-b">

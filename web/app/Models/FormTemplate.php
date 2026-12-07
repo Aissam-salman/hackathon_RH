@@ -10,7 +10,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class FormTemplate extends Model
 {
-    protected $fillable = ['name', 'slug', 'description', 'created_by'];
+    protected $fillable = ['name', 'slug', 'description', 'self_service', 'created_by'];
+
+    protected function casts(): array
+    {
+        return ['self_service' => 'boolean'];
+    }
 
     public function versions(): HasMany
     {

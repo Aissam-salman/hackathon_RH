@@ -41,6 +41,7 @@ class TemplateController extends Controller
             'has_employee_step' => collect($template->versions->firstWhere('status', TemplateVersionStatus::Published)?->workflow['steps'] ?? [])
                 ->contains('signer_source', 'employee'),
             'filler' => self::filler($template->versions->firstWhere('status', TemplateVersionStatus::Published)?->workflow ?? []),
+            'self_service' => $template->self_service,
             'versions' => $template->versions->map(fn (TemplateVersion $v) => [
                 'id' => $v->id,
                 'number' => $v->number,
@@ -162,6 +163,20 @@ class TemplateController extends Controller
         $template->delete();
 
         return to_route('templates.index')->with('success', "Le modèle « {$template->name} » a été supprimé.");
+    }
+
+    /** Opens or closes the template to employees ("Formulaires" page). Takes effect immediately, no new version. */
+    public function selfService(Request $request, FormTemplate $template): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        $open = $request->validate(['open' => ['required', 'boolean']])['open'];
+        $template->update(['self_service' => $open]);
+        AuditLog::record($open ? 'template.opened_to_employees' : 'template.closed_to_employees', null, $request->user(), ['template_id' => $template->id]);
+
+        return back()->with('success', $open
+            ? "« {$template->name} » est maintenant proposé aux salariés."
+            : "« {$template->name} » n'est plus proposé aux salariés.");
     }
 
     /** No new dossiers from this template; existing dossiers and their history are untouched. */

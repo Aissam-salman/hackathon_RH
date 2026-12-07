@@ -6,6 +6,7 @@ import { FlashMessage } from '@/components/flash-message';
 import { FormRenderer } from '@/components/form-renderer/form-renderer';
 import { ReviewPanel } from '@/components/review-panel';
 import { StateBadge } from '@/components/state-badge';
+import { TimedAlert } from '@/components/timed-alert';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,8 +15,8 @@ import AppLayout from '@/layouts/app-layout';
 import { formatLongDateTime } from '@/lib/format';
 import type { BreadcrumbItem } from '@/types';
 import type { CircuitStep, Contact, DossierPageProps, HistoryEvent, Review } from '@/types/dossier';
-import { Head, Link, router } from '@inertiajs/react';
-import { Ban, Pencil, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Ban, FileDown, Pencil, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
 interface ShowProps extends DossierPageProps {
@@ -24,10 +25,24 @@ interface ShowProps extends DossierPageProps {
     snapshot: { sha256: string; intact: boolean; created_at: string } | null;
     history: HistoryEvent[];
     contacts: Contact[];
+    suggested_designations: Record<string, number>;
     can: { edit: boolean; review: boolean; reopen: boolean; manage: boolean };
 }
 
-export default function DossierShow({ dossier, schema, workflow, attachments, steps, reviews, snapshot, history, contacts, can }: ShowProps) {
+export default function DossierShow({
+    dossier,
+    schema,
+    workflow,
+    attachments,
+    steps,
+    reviews,
+    snapshot,
+    history,
+    contacts,
+    suggested_designations,
+    can,
+}: ShowProps) {
+    const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dossiers', href: '/dossiers' },
         { title: dossier.reference, href: route('dossiers.show', dossier.id) },
@@ -56,6 +71,13 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
                             </p>
                         </div>
                         <div className="flex flex-wrap gap-2">
+                            {dossier.state.name === 'completed' && (
+                                <Button variant="brand" asChild>
+                                    <a href={route('dossiers.pdf', dossier.id)}>
+                                        <FileDown className="size-4" /> Télécharger le PDF
+                                    </a>
+                                </Button>
+                            )}
                             {can.edit && (
                                 <Button asChild>
                                     <Link href={route('dossiers.edit', dossier.id)}>
@@ -77,6 +99,11 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
                     </div>
 
                     <FlashMessage />
+                    {errors.pdf && (
+                        <TimedAlert tone="error" resetKey={errors.pdf}>
+                            {errors.pdf}
+                        </TimedAlert>
+                    )}
 
                     <DossierStepper state={dossier.state.name} />
 
@@ -103,7 +130,7 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
                         </Alert>
                     )}
 
-                    {can.review && <ReviewPanel dossierId={dossier.id} workflow={workflow} contacts={contacts} />}
+                    {can.review && <ReviewPanel dossierId={dossier.id} workflow={workflow} contacts={contacts} suggested={suggested_designations} />}
 
                     <FormRenderer
                         schema={schema}

@@ -5,8 +5,10 @@ use App\Http\Controllers\Dossiers\AttachmentController;
 use App\Http\Controllers\Dossiers\DistributionController;
 use App\Http\Controllers\Dossiers\DossierActionController;
 use App\Http\Controllers\Dossiers\DossierController;
+use App\Http\Controllers\Dossiers\FormCatalogController;
 use App\Http\Controllers\Dossiers\ReviewController;
 use App\Http\Controllers\Signing\SignController;
+use App\Http\Controllers\Templates\ContactController;
 use App\Http\Controllers\Templates\TemplateController;
 use App\Http\Controllers\Templates\TemplateVersionController;
 use App\Http\Middleware\SigningHeaders;
@@ -18,14 +20,17 @@ Route::redirect('/', '/dashboard')->name('home');
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
-    // Processes are launched from the template list.
+    // HR launches processes from the template list; employees fill in self-service forms from this catalog.
+    Route::get('formulaires', FormCatalogController::class)->name('forms.catalog');
     Route::redirect('forms', '/templates')->name('forms.index');
     Route::post('forms/{template}/dossiers', [DossierController::class, 'store'])->name('dossiers.store');
     Route::post('forms/{template}/distribute', [DistributionController::class, 'store'])->name('forms.distribute');
 
     Route::get('dossiers', [DossierController::class, 'index'])->name('dossiers.index');
+    Route::get('historique', [DossierController::class, 'history'])->name('dossiers.history');
     Route::get('dossiers/{dossier}', [DossierController::class, 'show'])->name('dossiers.show');
     Route::get('dossiers/{dossier}/edit', [DossierController::class, 'edit'])->name('dossiers.edit');
+    Route::get('dossiers/{dossier}/pdf', [DossierController::class, 'pdf'])->name('dossiers.pdf');
     Route::put('dossiers/{dossier}', [DossierController::class, 'update'])->name('dossiers.update');
     Route::post('dossiers/{dossier}/submit', [DossierController::class, 'submit'])->name('dossiers.submit');
     Route::post('dossiers/{dossier}/reopen', [DossierActionController::class, 'reopen'])->name('dossiers.reopen');
@@ -37,8 +42,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('dossiers/{dossier}/review', [ReviewController::class, 'store'])->name('reviews.store');
 
     Route::get('templates', [TemplateController::class, 'index'])->name('templates.index');
+    Route::get('annuaire', [ContactController::class, 'index'])->name('contacts.index');
+    Route::post('annuaire', [ContactController::class, 'store'])->name('contacts.store');
+    Route::put('annuaire/{contact}', [ContactController::class, 'update'])->name('contacts.update');
+    Route::delete('annuaire/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy');
     Route::post('templates/import', [TemplateController::class, 'import'])->name('templates.import');
     Route::delete('templates/{template}', [TemplateController::class, 'destroy'])->name('templates.destroy');
+    Route::post('templates/{template}/self-service', [TemplateController::class, 'selfService'])->name('templates.self-service');
     Route::post('templates/{template}/archive', [TemplateController::class, 'archive'])->name('templates.archive');
     Route::post('templates/{template}/restore', [TemplateController::class, 'restore'])->name('templates.restore');
     Route::get('imports/{document}', [TemplateController::class, 'showImport'])->name('imports.show');

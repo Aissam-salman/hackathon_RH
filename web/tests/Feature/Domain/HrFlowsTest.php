@@ -45,9 +45,9 @@ class HrFlowsTest extends TestCase
         Notification::fake();
         Storage::fake('local');
 
-        $this->hr = User::where('email', 'rh@hackrh.local')->first();
-        $this->paul = User::where('email', 'paul.martin@hackrh.local')->first();
-        $this->sophie = User::where('email', 'sophie.bernard@hackrh.local')->first();
+        $this->hr = User::where('email', 'rh1@hackrh.local')->first();
+        $this->paul = User::where('email', 'salarie2@hackrh.local')->first();
+        $this->sophie = User::where('email', 'salarie3@hackrh.local')->first();
         $this->rh1 = FormTemplate::where('slug', 'rh1-demande-recrutement')->first();
         $this->rh9 = FormTemplate::where('slug', 'rh9-demande-formation')->first();
     }
@@ -72,7 +72,7 @@ class HrFlowsTest extends TestCase
         $this->actingAs($this->hr)
             ->get(route('templates.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('people', fn ($people) => collect($people)->pluck('email')->contains('paul.martin@hackrh.local'))
+                ->where('people', fn ($people) => collect($people)->pluck('email')->contains('salarie2@hackrh.local'))
                 ->where('templates', fn ($templates) => collect($templates)->firstWhere('name', 'Rh9 - Demande de formation')['has_employee_step'] === true));
 
         $this->post(route('dossiers.store', $this->rh1), ['employee_id' => $this->paul->id])->assertRedirect();
@@ -139,7 +139,7 @@ class HrFlowsTest extends TestCase
         $this->post(route('dossiers.submit', $dossier), [
             'data' => $this->rh1Data(),
             'validate_now' => true,
-            'designations' => ['director' => $this->contactId('directeur@hackrh.local')],
+            'designations' => ['director' => $this->contactId('directeur1@hackrh.local')],
         ])->assertSessionHasNoErrors();
 
         $dossier->refresh();
@@ -155,7 +155,7 @@ class HrFlowsTest extends TestCase
         $this->assertSame(StepStatus::Invited, $steps[1]->status);
         $invited = Notification::sent(new AnonymousNotifiable, SignatureRequested::class);
         $this->assertCount(1, $invited);
-        $this->assertSame('directeur@hackrh.local', $invited->first()->step->signer_email);
+        $this->assertSame('directeur1@hackrh.local', $invited->first()->step->signer_email);
         $this->assertSame('submission', $dossier->auditEvents()->where('event', 'step.signed')->first()->payload['via']);
     }
 
@@ -204,21 +204,56 @@ class HrFlowsTest extends TestCase
         $this->actingAs($this->hr)->post(route('reviews.store', $dossier), [
             'decision' => 'approved',
             'designations' => [
-                'manager' => $this->contactId('manager@hackrh.local'),
-                'director' => $this->contactId('directeur@hackrh.local'),
+                'manager' => $this->contactId('manager1@hackrh.local'),
+                'director' => $this->contactId('directeur1@hackrh.local'),
             ],
         ])->assertSessionHasNoErrors();
 
         $steps = $dossier->fresh()->steps;
         $this->assertSame(['Salarié', 'Responsable hiérarchique', 'Directeur', 'DRH', 'DAF'], $steps->pluck('role_label')->all());
-        $this->assertSame('paul.martin@hackrh.local', $steps->first()->signer_email);
+        $this->assertSame('salarie2@hackrh.local', $steps->first()->signer_email);
         $this->assertSame('daf2@hackrh.local', $steps->last()->signer_email);
 
         $invited = Notification::sent(new AnonymousNotifiable, SignatureRequested::class);
         $this->assertCount(1, $invited);
-        $this->assertSame('paul.martin@hackrh.local', $invited->first()->step->signer_email);
+        $this->assertSame('salarie2@hackrh.local', $invited->first()->step->signer_email);
 
         $snapshot = $dossier->fresh()->latestSnapshot;
         $this->assertSame('programme.pdf', $snapshot->content['attachments'][0]['name']);
+    }
+
+    public function test_employees_fill_self_service_forms_and_send_them_to_hr(): void
+    {
+        // RH1 is closed to employees from the template list (no new version needed); RH9 stays open.
+        $this->actingAs($this->hr)->post(route('templates.self-service', $this->rh1), ['open' => false])->assertRedirect();
+
+        $this->actingAs($this->paul)
+            ->get(route('forms.catalog'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('forms/index')
+                ->has('templates', 1)
+                ->where('templates.0.name', 'Rh9 - Demande de formation'));
+
+        $this->post(route('dossiers.store', $this->rh1))->assertForbidden();
+
+        $this->post(route('dossiers.store', $this->rh9))->assertRedirect();
+        $dossier = Dossier::latest('created_at')->first();
+        $this->assertSame($this->paul->id, $dossier->requester_id);
+        $this->assertSame($this->paul->id, $dossier->employee_id);
+
+        $attachmentId = $this->post(route('attachments.store', $dossier), [
+            'field_id' => 'program', 'file' => UploadedFile::fake()->create('programme.pdf', 20, 'application/pdf'),
+        ])->json('id');
+        $this->post(route('dossiers.submit', $dossier), ['data' => [
+            'full_name' => 'Paul Martin', 'department' => 'IT', 'job_title' => 'Développeur', 'request_date' => '2026-12-07',
+            'funding' => 'cpf', 'training_title' => 'Laravel', 'program' => [$attachmentId], 'provider' => 'Acme',
+            'cost' => 900, 'hours' => 14, 'during_work_time' => true, 'training_date' => '2027-02-01', 'motivations' => 'Progresser.',
+        ]])->assertSessionHasNoErrors();
+
+        // HR (validator of the template) is asked to validate; no signature request yet.
+        $this->assertInstanceOf(PendingValidation::class, $dossier->fresh()->state);
+        $this->assertSame($this->hr->id, $dossier->fresh()->validator_id);
+        Notification::assertSentTo($this->hr, FormAwaitingValidation::class);
+        Notification::assertNothingSentTo(new AnonymousNotifiable, SignatureRequested::class);
     }
 }

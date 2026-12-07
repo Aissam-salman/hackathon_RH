@@ -13,7 +13,8 @@ export const historyLabels: Record<string, string> = {
     'step.refused': 'Signature refusée',
     'dossier.completed': 'Circuit terminé',
     'dossier.cancelled': 'Dossier annulé',
-    'dossier.distributed': 'Formulaire envoyé au salarié',
+    'dossier.distributed': 'Formulaire envoyé à remplir',
+    'dossier.pdf_exported': 'PDF téléchargé',
 };
 
 export function historyDetail(event: HistoryEvent): string | null {

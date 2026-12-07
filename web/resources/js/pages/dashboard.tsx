@@ -71,14 +71,14 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
         return () => window.clearInterval(timer);
     }, [live]);
 
-    const { auth } = usePage<SharedData>().props;
+    const { auth, nav } = usePage<SharedData & { nav: { catalog: boolean } | null }>().props;
     const firstName = auth.user.name.split(' ')[0];
 
     const tiles = [
         { label: 'Brouillons à terminer', value: kpis.drafts, href: '/dossiers', icon: FilePen },
         { label: 'En attente de validation', value: kpis.pending_validation, href: '/dossiers', icon: ClipboardCheck },
         { label: 'En cours de signature', value: kpis.pending_signature, href: '/dossiers', icon: Send },
-        { label: 'Signés ces 30 derniers jours', value: kpis.completed, href: '/dossiers', icon: CheckCircle2 },
+        { label: 'Signés ces 30 derniers jours', value: kpis.completed, href: '/historique', icon: CheckCircle2 },
     ];
 
     return (
@@ -102,6 +102,13 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                                     </Link>
                                 </Button>
                             </div>
+                        )}
+                        {!is_hr && nav?.catalog && (
+                            <Button variant="brand" asChild>
+                                <Link href={route('forms.catalog')}>
+                                    <PenLine className="size-4" /> Remplir un formulaire
+                                </Link>
+                            </Button>
                         )}
                     </div>
                 </section>
@@ -143,7 +150,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                                           ],
                                       ]
                                     : [
-                                          ['Vous recevez un e-mail', 'Les RH vous envoient un formulaire à remplir : il apparaît aussi ici.'],
+                                          ['Choisissez un formulaire', "Dans « Formulaires », ou depuis l'e-mail que les RH vous envoient."],
                                           [
                                               'Remplissez et envoyez',
                                               'Les champs obligatoires sont signalés. Vous pouvez enregistrer et reprendre plus tard.',

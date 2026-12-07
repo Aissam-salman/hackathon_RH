@@ -17,18 +17,23 @@ use App\Models\FormTemplate;
 use App\Models\Step;
 use App\Models\User;
 use App\Notifications\FormAwaitingValidation;
+use App\Pdf\DossierPdf;
 use App\Signing\Circuit;
+use App\Signing\RoleDirectory;
+use App\States\Dossier\Completed;
 use App\States\Dossier\Draft;
 use App\States\Dossier\PendingValidation;
 use App\Support\SafeNotify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 class DossierController extends Controller
 {
@@ -74,6 +79,59 @@ class DossierController extends Controller
         ]);
     }
 
+    /** Fully signed dossiers, ready to export as PDF. */
+    public function history(Request $request): Response
+    {
+        $user = $request->user();
+
+        $dossiers = Dossier::query()
+            ->whereState('state', Completed::class)
+            ->with('templateVersion.template', 'requester', 'employee', 'steps')
+            ->unless($user->hasAnyRole(['admin', 'rh']), fn ($query) => $query
+                ->where(fn ($q) => $q->where('requester_id', $user->id)
+                    ->orWhere('employee_id', $user->id)
+                    ->orWhere('validator_id', $user->id)))
+            ->latest('completed_at')
+            ->get()
+            ->map(fn (Dossier $dossier) => [
+                'id' => $dossier->id,
+                'reference' => $dossier->reference,
+                'template' => $dossier->templateVersion->template->name,
+                'requester' => $dossier->requester->name,
+                'employee' => $dossier->employee?->name,
+                'completed_at' => $dossier->completed_at?->toIso8601String(),
+                'signers' => $dossier->steps->pluck('signer_name')->filter()->values(),
+            ]);
+
+        return Inertia::render('dossiers/history', ['dossiers' => $dossiers]);
+    }
+
+    /** Final PDF, once every signature has been collected (CDC 6.4). */
+    public function pdf(Request $request, Dossier $dossier, DossierPdf $pdf): HttpResponse|RedirectResponse
+    {
+        Gate::authorize('view', $dossier);
+
+        if (! $dossier->state instanceof Completed) {
+            return back()->withErrors(['pdf' => 'Le PDF est disponible une fois toutes les signatures recueillies.']);
+        }
+
+        try {
+            $binary = $pdf->render($dossier);
+        } catch (RuntimeException $e) {
+            report($e);
+
+            return back()->withErrors(['pdf' => 'Le PDF n\'a pas pu être généré. Réessayez dans un instant.']);
+        }
+
+        AuditLog::record('dossier.pdf_exported', $dossier, $request->user());
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$dossier->reference.'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function store(Request $request, FormTemplate $template): RedirectResponse
     {
         $version = $template->publishedVersion;
@@ -86,6 +144,9 @@ class DossierController extends Controller
         if ($employeeId && $employeeId !== $user->id) {
             Gate::authorize('actForOthers', Dossier::class);
         }
+
+        // Employees may only start templates HR opened to them ("self-service").
+        abort_unless($user->can('actForOthers', Dossier::class) || $template->self_service, 403);
 
         $dossier = Dossier::create([
             'template_version_id' => $version->id,
@@ -146,6 +207,7 @@ class DossierController extends Controller
                 'payload' => $event->payload,
             ]),
             'contacts' => $canReview ? Contact::orderBy('name')->get(['id', 'name', 'email', 'job_title']) : [],
+            'suggested_designations' => $canReview ? $this->suggestedDesignations($dossier) : (object) [],
             'can' => [
                 'edit' => $user->can('update', $dossier),
                 'review' => $canReview,
@@ -170,6 +232,7 @@ class DossierController extends Controller
             ...$this->payload($dossier),
             'self_validation' => $selfValidation,
             'contacts' => $selfValidation ? Contact::orderBy('name')->get(['id', 'name', 'email', 'job_title']) : [],
+            'suggested_designations' => $selfValidation ? $this->suggestedDesignations($dossier) : (object) [],
         ]);
     }
 
@@ -265,6 +328,25 @@ class DossierController extends Controller
                 'url' => route('attachments.show', $attachment),
             ]),
         ];
+    }
+
+    /**
+     * Steps to designate at validation, pre-selected from the role directory.
+     *
+     * @return array<string, int>|object
+     */
+    private function suggestedDesignations(Dossier $dossier): array|object
+    {
+        $directory = new RoleDirectory;
+        $suggestions = [];
+
+        foreach ($dossier->templateVersion->workflow['steps'] ?? [] as $step) {
+            if (($step['signer_source'] ?? null) === 'designate' && ($contact = $directory->match($step['role_label']))) {
+                $suggestions[$step['id']] = $contact->id;
+            }
+        }
+
+        return $suggestions ?: (object) [];
     }
 
     /** Who validates: the template's validator (by default the HR who published it), else the first validator. */

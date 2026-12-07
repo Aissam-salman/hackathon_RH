@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Domain;
 
+use App\Models\Contact;
 use App\Models\Dossier;
 use App\Models\FormTemplate;
 use App\Models\User;
+use App\Signing\RoleDirectory;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -25,7 +27,7 @@ class TemplateLifecycleTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->hr = User::where('email', 'rh@hackrh.local')->first();
+        $this->hr = User::where('email', 'rh1@hackrh.local')->first();
         $this->rh1 = FormTemplate::where('slug', 'rh1-demande-recrutement')->first();
         $this->rh9 = FormTemplate::where('slug', 'rh9-demande-formation')->first();
     }
@@ -72,7 +74,7 @@ class TemplateLifecycleTest extends TestCase
 
     public function test_only_hr_and_admins_manage_templates(): void
     {
-        $employee = User::where('email', 'paul.martin@hackrh.local')->first();
+        $employee = User::where('email', 'salarie2@hackrh.local')->first();
 
         $this->actingAs($employee)->delete(route('templates.destroy', $this->rh9))->assertForbidden();
         $this->actingAs($employee)->post(route('templates.archive', $this->rh9))->assertForbidden();
@@ -81,7 +83,7 @@ class TemplateLifecycleTest extends TestCase
 
     public function test_the_template_says_who_fills_in_the_form(): void
     {
-        $manager = User::where('email', 'sophie.bernard@hackrh.local')->first();
+        $manager = User::where('email', 'salarie3@hackrh.local')->first();
         $draft = $this->rh1->publishedVersion->duplicateAsDraft($this->hr);
 
         $this->actingAs($this->hr)
@@ -101,5 +103,22 @@ class TemplateLifecycleTest extends TestCase
         $dossier = Dossier::latest('created_at')->first();
         $this->assertSame($manager->id, $dossier->requester_id);
         $this->assertNull($dossier->employee_id);
+    }
+
+    public function test_hr_manages_the_role_directory(): void
+    {
+        $this->actingAs($this->hr)->get(route('contacts.index'))->assertInertia(fn (Assert $page) => $page->component('contacts/index')->has('contacts', 5));
+
+        $this->post(route('contacts.store'), ['job_title' => 'DRH', 'name' => 'Nouvelle DRH', 'email' => 'drh1@hackrh.local'])->assertSessionHasErrors('email');
+        $this->post(route('contacts.store'), ['job_title' => 'Juriste', 'name' => 'Alex', 'email' => 'juriste1@hackrh.local'])->assertSessionHasNoErrors();
+
+        $drh = Contact::where('email', 'drh1@hackrh.local')->first();
+        $this->put(route('contacts.update', $drh), ['job_title' => 'DRH', 'name' => 'Nouvelle DRH', 'email' => 'drh2@hackrh.local'])->assertSessionHasNoErrors();
+        $this->assertSame('Nouvelle DRH', (new RoleDirectory)->match('Validation DRH')->name);
+
+        $this->delete(route('contacts.destroy', $drh))->assertRedirect();
+        $this->assertNull(Contact::find($drh->id));
+
+        $this->actingAs(User::where('email', 'salarie2@hackrh.local')->first())->get(route('contacts.index'))->assertForbidden();
     }
 }

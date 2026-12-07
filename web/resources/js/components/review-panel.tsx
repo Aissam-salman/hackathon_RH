@@ -16,9 +16,24 @@ type ReviewForm = {
 };
 
 /** Validator decision before any signature request (CDC 5.2). */
-export function ReviewPanel({ dossierId, workflow, contacts }: { dossierId: string; workflow: Workflow; contacts: Contact[] }) {
+export function ReviewPanel({
+    dossierId,
+    workflow,
+    contacts,
+    suggested = {},
+}: {
+    dossierId: string;
+    workflow: Workflow;
+    contacts: Contact[];
+    /** People pre-selected from the role directory, by workflow step id. */
+    suggested?: Record<string, number>;
+}) {
     const toDesignate = workflow.steps.filter((step) => step.signer_source === 'designate');
-    const form = useForm<ReviewForm>({ decision: '', comment: '', designations: {} });
+    const form = useForm<ReviewForm>({
+        decision: '',
+        comment: '',
+        designations: Object.fromEntries(Object.entries(suggested).map(([k, v]) => [k, String(v)])),
+    });
     const errors = form.errors as Record<string, string>;
 
     const decide = (decision: 'approved' | 'rejected') => {

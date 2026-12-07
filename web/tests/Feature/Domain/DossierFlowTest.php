@@ -28,8 +28,8 @@ class DossierFlowTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->requester = User::where('email', 'requester@hackrh.local')->first();
-        $this->template = FormTemplate::first();
+        $this->requester = User::where('email', 'salarie1@hackrh.local')->first();
+        $this->template = FormTemplate::where('slug', 'rh1-demande-recrutement')->first();
     }
 
     private function validData(array $overrides = []): array
@@ -63,7 +63,7 @@ class DossierFlowTest extends TestCase
         $this->actingAs($this->requester)->get('/forms')->assertRedirect('/templates');
         $this->actingAs($this->requester)->get('/reviews')->assertRedirect('/dossiers?filtre=a-valider');
 
-        $this->actingAs(User::where('email', 'rh@hackrh.local')->first())
+        $this->actingAs(User::where('email', 'rh1@hackrh.local')->first())
             ->get(route('templates.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('templates/index')
@@ -146,9 +146,9 @@ class DossierFlowTest extends TestCase
         $other->assignRole('requester');
 
         $this->actingAs($other)->get(route('dossiers.show', $dossier))->assertForbidden();
-        $this->actingAs(User::where('email', 'validator@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertForbidden();
-        $this->actingAs(User::where('email', 'rh@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertOk();
-        $this->actingAs(User::where('email', 'admin@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertOk();
+        $this->actingAs(User::where('email', 'validateur1@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertForbidden();
+        $this->actingAs(User::where('email', 'rh1@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertOk();
+        $this->actingAs(User::where('email', 'admin1@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertOk();
 
         $this->actingAs($other)
             ->get(route('dossiers.index'))
@@ -160,14 +160,14 @@ class DossierFlowTest extends TestCase
         Storage::fake('local');
 
         $version = $this->template->publishedVersion;
-        $draft = $version->duplicateAsDraft(User::where('email', 'admin@hackrh.local')->first());
+        $draft = $version->duplicateAsDraft(User::where('email', 'admin1@hackrh.local')->first());
         $schema = $draft->schema;
         $schema['sections'][0]['fields'][] = [
             'id' => 'program', 'label' => 'Programme', 'type' => 'file', 'required' => 'optional',
             'file' => ['accept' => ['application/pdf'], 'max_kb' => 100],
         ];
         $draft->update(['schema' => $schema]);
-        $draft->publish(User::where('email', 'admin@hackrh.local')->first());
+        $draft->publish(User::where('email', 'admin1@hackrh.local')->first());
 
         $dossier = $this->createDossier();
 

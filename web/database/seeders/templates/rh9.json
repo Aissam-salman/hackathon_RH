@@ -7,10 +7,38 @@
                 "id": "salarie",
                 "title": "Salarié",
                 "fields": [
-                    { "id": "full_name", "label": "Nom / Prénom", "type": "text", "required": "required", "certainty": "inferred", "source": "NOM/Prénom :" },
-                    { "id": "department", "label": "Service", "type": "text", "required": "required", "certainty": "inferred", "source": "Service :" },
-                    { "id": "job_title", "label": "Fonctions", "type": "text", "required": "required", "certainty": "inferred", "source": "Fonctions" },
-                    { "id": "request_date", "label": "Date de la demande", "type": "date", "required": "required", "certainty": "inferred", "source": "Date de demande" }
+                    {
+                        "id": "full_name",
+                        "label": "Nom / Prénom",
+                        "type": "text",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "NOM/Prénom :"
+                    },
+                    {
+                        "id": "department",
+                        "label": "Service",
+                        "type": "text",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Service :"
+                    },
+                    {
+                        "id": "job_title",
+                        "label": "Fonctions",
+                        "type": "text",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Fonctions"
+                    },
+                    {
+                        "id": "request_date",
+                        "label": "Date de la demande",
+                        "type": "date",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Date de demande"
+                    }
                 ]
             },
             {
@@ -18,39 +46,184 @@
                 "title": "Formation",
                 "fields": [
                     {
-                        "id": "funding", "label": "Dispositif", "type": "choice", "required": "required", "multiple": false,
-                        "certainty": "uncertain", "confirmed": true, "source": "Dispositif ☐ CPF ☐ Pro A ☐ Autre :",
-                        "options": [{ "value": "cpf", "label": "CPF" }, { "value": "pro_a", "label": "Pro A" }, { "value": "other", "label": "Autre" }]
+                        "id": "funding",
+                        "label": "Dispositif",
+                        "type": "choice",
+                        "required": "required",
+                        "multiple": false,
+                        "certainty": "uncertain",
+                        "confirmed": true,
+                        "source": "Dispositif ☐ CPF ☐ Pro A ☐ Autre :",
+                        "options": [
+                            {
+                                "value": "cpf",
+                                "label": "CPF"
+                            },
+                            {
+                                "value": "pro_a",
+                                "label": "Pro A"
+                            },
+                            {
+                                "value": "other",
+                                "label": "Autre"
+                            }
+                        ]
                     },
                     {
-                        "id": "funding_other", "label": "Préciser le dispositif", "type": "text", "required": "required",
-                        "certainty": "explicit", "source": "☐ Autre :",
-                        "visible_if": { "field": "funding", "op": "eq", "value": "other" }
+                        "id": "funding_other",
+                        "label": "Préciser le dispositif",
+                        "type": "text",
+                        "required": "required",
+                        "certainty": "explicit",
+                        "source": "☐ Autre :",
+                        "visible_if": {
+                            "field": "funding",
+                            "op": "eq",
+                            "value": "other"
+                        }
                     },
-                    { "id": "training_title", "label": "Intitulé de la formation", "type": "text", "required": "required", "certainty": "inferred", "source": "Intitulé de la formation :" },
                     {
-                        "id": "program", "label": "Programme de la formation", "type": "file", "required": "required",
-                        "certainty": "explicit", "source": "(joindre le programme)",
-                        "file": { "accept": ["application/pdf", "image/png", "image/jpeg"], "max_kb": 5120 }
+                        "id": "training_title",
+                        "label": "Intitulé de la formation",
+                        "type": "text",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Intitulé de la formation :"
                     },
-                    { "id": "provider", "label": "Organisme de formation", "type": "text", "required": "required", "certainty": "inferred", "source": "Organisme de formation :" },
-                    { "id": "provider_address", "label": "Adresse de l'organisme", "type": "textarea", "required": "optional", "certainty": "inferred", "source": "Adresse de l'organisme :" },
-                    { "id": "cost", "label": "Coût de la formation", "type": "money", "required": "required", "certainty": "inferred", "source": "Coût de la formation :" },
-                    { "id": "hours", "label": "Nombre d'heures de formation", "type": "number", "required": "required", "certainty": "inferred", "source": "Nombre d'heures de formation:" },
-                    { "id": "during_work_time", "label": "Les heures se dérouleront pendant le temps de travail", "type": "boolean", "required": "required", "certainty": "inferred", "source": "Les heures de formation se dérouleront pendant le temps de travail :" },
-                    { "id": "training_date", "label": "Date de la formation", "type": "date", "required": "required", "certainty": "inferred", "source": "Date de la formation :" },
-                    { "id": "motivations", "label": "Motivations concernant le choix de la formation", "type": "textarea", "required": "required", "certainty": "inferred", "source": "Motivations concernant le choix de la formation" }
+                    {
+                        "id": "program",
+                        "label": "Programme de la formation",
+                        "type": "file",
+                        "required": "required",
+                        "certainty": "explicit",
+                        "source": "(joindre le programme)",
+                        "file": {
+                            "accept": [
+                                "application/pdf",
+                                "image/png",
+                                "image/jpeg"
+                            ],
+                            "max_kb": 5120
+                        }
+                    },
+                    {
+                        "id": "provider",
+                        "label": "Organisme de formation",
+                        "type": "text",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Organisme de formation :"
+                    },
+                    {
+                        "id": "provider_address",
+                        "label": "Adresse de l'organisme",
+                        "type": "textarea",
+                        "required": "optional",
+                        "certainty": "inferred",
+                        "source": "Adresse de l'organisme :"
+                    },
+                    {
+                        "id": "cost",
+                        "label": "Coût de la formation",
+                        "type": "money",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Coût de la formation :"
+                    },
+                    {
+                        "id": "hours",
+                        "label": "Nombre d'heures de formation",
+                        "type": "number",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Nombre d'heures de formation:"
+                    },
+                    {
+                        "id": "during_work_time",
+                        "label": "Les heures se dérouleront pendant le temps de travail",
+                        "type": "boolean",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Les heures de formation se dérouleront pendant le temps de travail :"
+                    },
+                    {
+                        "id": "training_date",
+                        "label": "Date de la formation",
+                        "type": "date",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Date de la formation :"
+                    },
+                    {
+                        "id": "motivations",
+                        "label": "Motivations concernant le choix de la formation",
+                        "type": "textarea",
+                        "required": "required",
+                        "certainty": "inferred",
+                        "source": "Motivations concernant le choix de la formation"
+                    }
                 ]
             }
         ]
     },
     "workflow": {
         "steps": [
-            { "id": "employee", "kind": "signature", "role_label": "Salarié", "signer_source": "employee", "signer": null, "certainty": "explicit", "source": "SIGNATURE DU SALARIE", "confirmed": true },
-            { "id": "manager", "kind": "approval", "role_label": "Responsable hiérarchique", "signer_source": "designate", "signer": null, "certainty": "uncertain", "source": "SIGNATURE DU RESPONSABLE HIERARCHIQUE … Favorable ? ☐ Oui ☐ Non", "confirmed": true },
-            { "id": "director", "kind": "signature", "role_label": "Directeur", "signer_source": "designate", "signer": null, "certainty": "explicit", "source": "Validation Directeur Nom : / Signature Directeur :", "confirmed": true },
-            { "id": "drh", "kind": "signature", "role_label": "DRH", "signer_source": "preset", "signer": { "name": "Franck FANGUEIRO", "email": "drh@hackrh.local" }, "certainty": "explicit", "source": "Validation DRH Franck FANGUEIRO", "confirmed": true },
-            { "id": "daf", "kind": "signature", "role_label": "DAF", "signer_source": "preset", "signer": { "name": "Rodolphe SCHOTT", "email": "daf2@hackrh.local" }, "certainty": "explicit", "source": "Validation DAF Rodolphe SCHOTT", "confirmed": true }
+            {
+                "id": "employee",
+                "kind": "signature",
+                "role_label": "Salarié",
+                "signer_source": "employee",
+                "signer": null,
+                "certainty": "explicit",
+                "source": "SIGNATURE DU SALARIE",
+                "confirmed": true
+            },
+            {
+                "id": "manager",
+                "kind": "approval",
+                "role_label": "Responsable hiérarchique",
+                "signer_source": "designate",
+                "signer": null,
+                "certainty": "uncertain",
+                "source": "SIGNATURE DU RESPONSABLE HIERARCHIQUE … Favorable ? ☐ Oui ☐ Non",
+                "confirmed": true
+            },
+            {
+                "id": "director",
+                "kind": "signature",
+                "role_label": "Directeur",
+                "signer_source": "designate",
+                "signer": null,
+                "certainty": "explicit",
+                "source": "Validation Directeur Nom : / Signature Directeur :",
+                "confirmed": true
+            },
+            {
+                "id": "drh",
+                "kind": "signature",
+                "role_label": "DRH",
+                "signer_source": "preset",
+                "signer": {
+                    "name": "Franck FANGUEIRO",
+                    "email": "drh1@hackrh.local"
+                },
+                "certainty": "explicit",
+                "source": "Validation DRH Franck FANGUEIRO",
+                "confirmed": true
+            },
+            {
+                "id": "daf",
+                "kind": "signature",
+                "role_label": "DAF",
+                "signer_source": "preset",
+                "signer": {
+                    "name": "Rodolphe SCHOTT",
+                    "email": "daf2@hackrh.local"
+                },
+                "certainty": "explicit",
+                "source": "Validation DAF Rodolphe SCHOTT",
+                "confirmed": true
+            }
         ]
     }
 }

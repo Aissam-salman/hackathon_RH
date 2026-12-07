@@ -23,10 +23,10 @@ class DatabaseSeeder extends Seeder
         }
 
         $demoUsers = [
-            ['Admin Modèles', 'admin@hackrh.local', 'admin'],
-            ['Gestionnaire RH', 'rh@hackrh.local', 'rh'],
-            ['Validateur', 'validator@hackrh.local', 'validator'],
-            ['Demandeur', 'requester@hackrh.local', 'requester'],
+            ['Admin', 'admin1@hackrh.local', 'admin'],
+            ['RH 1', 'rh1@hackrh.local', 'rh'],
+            ['Validateur 1', 'validateur1@hackrh.local', 'validator'],
+            ['Salarié 1', 'salarie1@hackrh.local', 'requester'],
         ];
 
         foreach ($demoUsers as [$name, $email, $role]) {

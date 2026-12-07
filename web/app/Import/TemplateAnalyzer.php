@@ -7,6 +7,7 @@ use App\Enums\TemplateVersionStatus;
 use App\Models\FormTemplate;
 use App\Models\SourceDocument;
 use App\Models\TemplateVersion;
+use App\Signing\RoleDirectory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -100,6 +101,7 @@ class TemplateAnalyzer
                 foreach ($forms as ['form' => $form, 'text' => $formText]) {
                     // Emails are checked against the whole document; coverage against the form's own text.
                     $normalized = (new ProposalNormalizer)->normalize($form, $text, $formText);
+                    $normalized = $this->fillFromDirectory($normalized);
 
                     $template = FormTemplate::create([
                         'name' => $normalized['schema']['title'],
@@ -135,6 +137,37 @@ class TemplateAnalyzer
             report($e);
             $document->forceFill(['status' => 'failed', 'error' => $e->getMessage(), 'stage' => 'Échec'])->save();
         }
+    }
+
+    /**
+     * Pre-fills steps from the role directory (DRH, DAF, Directeur…): roles rarely change,
+     * so HR does not have to pick the same people for every template. Still to be confirmed.
+     *
+     * @param  array{schema: array<string, mixed>, workflow: array<string, mixed>, notes: list<string>}  $normalized
+     * @return array{schema: array<string, mixed>, workflow: array<string, mixed>, notes: list<string>}
+     */
+    private function fillFromDirectory(array $normalized): array
+    {
+        $directory = new RoleDirectory;
+
+        foreach ($normalized['workflow']['steps'] as &$step) {
+            if (! in_array($step['signer_source'], ['preset', 'designate'], true)) {
+                continue;
+            }
+            $named = $step['signer']['name'] ?? null;
+            $contact = $directory->match($step['role_label'], $named);
+            if (! $contact) {
+                continue;
+            }
+            $step['signer_source'] = 'preset';
+            $step['signer'] = ['name' => $contact->name, 'email' => $contact->email];
+            if ($named && mb_strtolower($named) !== mb_strtolower($contact->name)) {
+                $normalized['notes'][] = "{$step['role_label']} : le document nomme {$named}, l'annuaire indique {$contact->name}.";
+            }
+        }
+        unset($step);
+
+        return $normalized;
     }
 
     /**

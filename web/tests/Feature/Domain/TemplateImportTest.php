@@ -9,6 +9,7 @@ use App\Import\DocxExtractor;
 use App\Import\InvalidDocument;
 use App\Import\ProposalNormalizer;
 use App\Jobs\AnalyzeSourceDocument;
+use App\Models\Contact;
 use App\Models\FormTemplate;
 use App\Models\SourceDocument;
 use App\Models\TemplateVersion;
@@ -34,7 +35,7 @@ class TemplateImportTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         Storage::fake('local');
         config(['services.openrouter.key' => 'test-key', 'services.openrouter.model' => 'test/model']);
-        $this->hr = User::where('email', 'rh@hackrh.local')->first();
+        $this->hr = User::where('email', 'rh1@hackrh.local')->first();
     }
 
     private function fixture(string $name): string
@@ -132,6 +133,7 @@ class TemplateImportTest extends TestCase
 
     public function test_import_creates_one_unconfirmed_draft_per_detected_form(): void
     {
+        Contact::query()->delete(); // no role directory: only the document can provide addresses
         $this->fakeLlm();
 
         $this->actingAs($this->hr)
@@ -219,6 +221,7 @@ class TemplateImportTest extends TestCase
 
     public function test_an_email_written_in_the_document_is_kept(): void
     {
+        Contact::query()->delete();
         $proposal = $this->proposal();
         $proposal['forms'][0]['steps'][1]['signer_email'] = 'rh@stelogy.com';
         Http::fake(['openrouter.ai/*' => Http::response(['choices' => [['message' => ['content' => json_encode(['forms' => [$proposal['forms'][0]]])]]]])]);
@@ -271,7 +274,7 @@ class TemplateImportTest extends TestCase
 
     public function test_template_administration_is_reserved_to_hr_and_admins(): void
     {
-        $employee = User::where('email', 'paul.martin@hackrh.local')->first();
+        $employee = User::where('email', 'salarie2@hackrh.local')->first();
         $version = TemplateVersion::first();
 
         $this->actingAs($employee)->get(route('templates.index'))->assertForbidden();
@@ -389,7 +392,7 @@ class TemplateImportTest extends TestCase
         $this->get(route('versions.page', [$version, 1]))->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->get(route('versions.page', [$version, 3]))->assertNotFound();
 
-        $this->actingAs(User::where('email', 'paul.martin@hackrh.local')->first())->get(route('versions.page', [$version, 1]))->assertForbidden();
+        $this->actingAs(User::where('email', 'salarie2@hackrh.local')->first())->get(route('versions.page', [$version, 1]))->assertForbidden();
     }
 
     public function test_the_model_decides_required_fields_and_no_field_needs_review(): void
@@ -452,5 +455,23 @@ class TemplateImportTest extends TestCase
         $text = implode(' ', FormSchema::publicationBlockers($schema, $workflow));
         $this->assertStringContainsString("« Budget » doit être rempli par une étape qui n'existe plus", $text);
         $this->assertStringContainsString('« Détail » dépend d\'une réponse donnée à la signature', $text);
+    }
+
+    public function test_steps_are_prefilled_from_the_role_directory(): void
+    {
+        $this->fakeLlm();
+
+        $this->actingAs($this->hr)->post(route('templates.import'), ['document' => $this->upload('Rh10 - Demande de formation.docx')]);
+
+        $request = TemplateVersion::where('source_document_id', SourceDocument::first()->id)->get()
+            ->firstWhere(fn ($v) => str_contains($v->schema['title'], 'Demande'));
+        $steps = collect($request->workflow['steps'])->keyBy('role_label');
+
+        // DRH from the directory; the manager ("Responsable hiérarchique") too, via the Manager synonym.
+        $this->assertSame(['name' => 'Franck FANGUEIRO', 'email' => 'drh1@hackrh.local'], $steps['DRH']['signer']);
+        $this->assertSame('preset', $steps['Responsable hiérarchique']['signer_source']);
+        $this->assertSame('manager1@hackrh.local', $steps['Responsable hiérarchique']['signer']['email']);
+        // Still to be confirmed by HR.
+        $this->assertFalse($steps['DRH']['confirmed']);
     }
 }

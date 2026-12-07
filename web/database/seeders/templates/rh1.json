@@ -294,7 +294,7 @@
                 "signer_source": "preset",
                 "signer": {
                     "name": "Franck FANGUEIRO",
-                    "email": "drh@hackrh.local"
+                    "email": "drh1@hackrh.local"
                 },
                 "certainty": "explicit",
                 "source": "Validation DRH Franck FANGUEIRO / Signature DRH :",
@@ -307,7 +307,7 @@
                 "signer_source": "preset",
                 "signer": {
                     "name": "Christophe MAISONNEUVE",
-                    "email": "daf@hackrh.local"
+                    "email": "daf1@hackrh.local"
                 },
                 "certainty": "explicit",
                 "source": "Validation DAF Christophe MAISONNEUVE / Signature DAF :",

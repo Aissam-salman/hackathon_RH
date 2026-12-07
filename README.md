@@ -13,10 +13,11 @@ Shared HR docs:
 
 ## Requirements
 
-- **Docker** (Docker Desktop, OrbStack, Colima…) with Compose
+- **Docker** (Docker Desktop, OrbStack, Colima, Podman…) with Compose — give the VM at least 4 GB of memory
+- **Node.js 20+** on your machine (the frontend dev server runs natively: much faster than in a container on macOS)
 - **Git**
 
-That's it: PHP, Composer, Node and Postgres all run inside containers. No local PHP install needed.
+PHP, Composer, Postgres, Mailpit, the queue worker and Gotenberg (Word/PDF conversion) run in containers. No local PHP install needed.
 
 Ports used: `8000` (app), `5173` (Vite), `5432` (Postgres), `8025` (Mailpit UI), `1025` (SMTP).
 
@@ -40,8 +41,10 @@ cp .env.example .env
 # 4. App key, database, demo data, frontend
 ./vendor/bin/sail artisan key:generate
 ./vendor/bin/sail artisan migrate --seed
-./vendor/bin/sail npm install
-./vendor/bin/sail npm run build
+
+# 5. Frontend, on your machine (not in Docker)
+npm ci
+npm run build
 ```
 
 Open http://localhost:8000.
@@ -52,8 +55,8 @@ Open http://localhost:8000.
 cd web
 alias sail='./vendor/bin/sail'   # add to your shell rc
 
-sail up -d                  # start containers (app, queue worker, Postgres, Mailpit)
-sail npm run dev            # Vite with hot reload
+sail up -d                  # start containers (app, queue worker, Postgres, Mailpit, Gotenberg)
+npm run dev                 # Vite with hot reload — on your machine, keep it running in a terminal
 sail down                   # stop containers
 ```
 
@@ -66,7 +69,7 @@ sail artisan migrate:fresh --seed   # reset the database with demo data
 sail artisan test                   # run the test suite
 sail artisan tinker                 # REPL
 sail composer require <package>
-sail npm install <package>
+npm install <package>               # on your machine
 ```
 
 ## LLM (Word import)
@@ -86,11 +89,11 @@ All passwords: `password`
 
 | Email | Role |
 |---|---|
-| admin@hackrh.local | `admin` — imports, reviews and publishes templates |
-| rh@hackrh.local | `rh` — HR manager, edits templates and follows files |
-| validator@hackrh.local | `validator` — approves submitted forms before signing |
-| requester@hackrh.local | `requester` — fills and submits forms |
-| paul.martin@, sophie.bernard@, karim.haddad@hackrh.local | `requester` — demo employees |
+| admin1@hackrh.local | `admin` — imports, reviews and publishes templates |
+| rh1@hackrh.local | `rh` — HR manager, edits templates and follows files |
+| validateur1@hackrh.local | `validator` — approves submitted forms before signing |
+| salarie1@hackrh.local | `requester` — fills and submits forms |
+| paul.martin@, sophie.bernard@, salarie4@hackrh.local | `requester` — demo employees |
 
 Signers have no account: they act through a personal tokenized link received by email.
 
@@ -102,4 +105,5 @@ All outgoing emails are caught by Mailpit: http://localhost:8025
 
 - **Port already in use**: change `APP_PORT`, `FORWARD_DB_PORT`, `FORWARD_MAILPIT_DASHBOARD_PORT` or `VITE_PORT` in `web/.env`, then `sail up -d`.
 - **Port 80 refused** (rootless Docker): keep `APP_PORT=8000`.
-- **Frontend changes not showing**: run `sail npm run dev`, or rebuild with `sail npm run build`.
+- **Frontend changes not showing**: run `npm run dev` on your machine, or rebuild with `npm run build`. Don't run Vite inside the container: file watching across the macOS bind mount is slow and CPU-hungry.
+- **Slow pages**: PHP runs with OPcache and 4 parallel workers (`docker/php/dev.ini`, `compose.yaml`). After editing `.env`, restart the app container: `docker compose restart laravel.test`.

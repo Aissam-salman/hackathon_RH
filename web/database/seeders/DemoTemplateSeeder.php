@@ -19,25 +19,25 @@ class DemoTemplateSeeder extends Seeder
     public function run(): void
     {
         foreach ([
-            ['Paul Martin', 'paul.martin@hackrh.local'],
-            ['Sophie Bernard', 'sophie.bernard@hackrh.local'],
-            ['Karim Haddad', 'karim.haddad@hackrh.local'],
+            ['Salarié 2', 'salarie2@hackrh.local'],
+            ['Salarié 3', 'salarie3@hackrh.local'],
+            ['Salarié 4', 'salarie4@hackrh.local'],
         ] as [$name, $email]) {
             User::firstOrCreate(['email' => $email], ['name' => $name, 'password' => 'password', 'email_verified_at' => now()])
                 ->syncRoles(['requester']);
         }
 
         foreach ([
-            ['Franck FANGUEIRO', 'drh@hackrh.local', 'DRH'],
-            ['Christophe MAISONNEUVE', 'daf@hackrh.local', 'DAF'],
+            ['Franck FANGUEIRO', 'drh1@hackrh.local', 'DRH'],
+            ['Christophe MAISONNEUVE', 'daf1@hackrh.local', 'DAF'],
             ['Rodolphe SCHOTT', 'daf2@hackrh.local', 'DAF'],
-            ['Directeur (démo)', 'directeur@hackrh.local', 'Directeur'],
-            ['Manager (démo)', 'manager@hackrh.local', 'Responsable hiérarchique'],
+            ['Directeur 1', 'directeur1@hackrh.local', 'Directeur'],
+            ['Manager 1', 'manager1@hackrh.local', 'Manager'],
         ] as [$name, $email, $title]) {
             Contact::updateOrCreate(['email' => $email], ['name' => $name, 'job_title' => $title]);
         }
 
-        $hr = User::where('email', 'rh@hackrh.local')->firstOrFail();
+        $hr = User::where('email', 'rh1@hackrh.local')->firstOrFail();
 
         $this->publish($hr, 'rh1-demande-recrutement', 'Rh1 - Demande de recrutement', 'rh1.json',
             'Demande interne de recrutement : poste, contrat, profil et rémunération.');
@@ -49,7 +49,7 @@ class DemoTemplateSeeder extends Seeder
     {
         $template = FormTemplate::firstOrCreate(
             ['slug' => $slug],
-            ['name' => $name, 'description' => $description, 'created_by' => $hr->id],
+            ['name' => $name, 'description' => $description, 'self_service' => true, 'created_by' => $hr->id],
         );
 
         if ($template->versions()->exists()) {

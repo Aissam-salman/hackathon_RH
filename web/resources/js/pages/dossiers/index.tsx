@@ -28,13 +28,14 @@ interface DossierRow {
 type Filter = 'en-cours' | 'a-valider' | 'remplissage' | 'signature' | 'termines';
 
 const FINAL = ['completed', 'signature_refused', 'cancelled'];
+const STOPPED = ['signature_refused', 'cancelled'];
 
 const filters: { key: Filter; label: string; match: (d: DossierRow) => boolean }[] = [
     { key: 'en-cours', label: 'En cours', match: (d) => !FINAL.includes(d.state.name) },
     { key: 'a-valider', label: 'À valider', match: (d) => d.reviewable },
     { key: 'remplissage', label: 'En remplissage', match: (d) => ['draft', 'validation_rejected'].includes(d.state.name) },
     { key: 'signature', label: 'En signature', match: (d) => d.state.name === 'pending_signature' },
-    { key: 'termines', label: 'Terminés', match: (d) => FINAL.includes(d.state.name) },
+    { key: 'termines', label: 'Arrêtés', match: (d) => STOPPED.includes(d.state.name) },
 ];
 
 export default function DossiersIndex({ dossiers, is_hr }: { dossiers: DossierRow[]; is_hr: boolean }) {
