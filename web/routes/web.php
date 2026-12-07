@@ -7,6 +7,7 @@ use App\Http\Controllers\Dossiers\DossierActionController;
 use App\Http\Controllers\Dossiers\DossierController;
 use App\Http\Controllers\Dossiers\FormCatalogController;
 use App\Http\Controllers\Dossiers\ReviewController;
+use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\Signing\SignController;
 use App\Http\Controllers\Templates\ContactController;
 use App\Http\Controllers\Templates\TemplateController;
@@ -19,6 +20,7 @@ Route::redirect('/', '/dashboard')->name('home');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::post('onboarding/complete', [OnboardingController::class, 'complete'])->name('onboarding.complete');
 
     // HR launches processes from the template list; employees fill in self-service forms from this catalog.
     Route::get('formulaires', FormCatalogController::class)->name('forms.catalog');

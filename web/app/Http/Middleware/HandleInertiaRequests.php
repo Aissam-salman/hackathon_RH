@@ -55,6 +55,8 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
                 'roles' => $request->user()?->getRoleNames() ?? [],
             ],
+            // First visit: start the guided tour automatically.
+            'onboarding' => $request->user() !== null && $request->user()->onboarded_at === null,
             'flash' => ['success' => $request->session()->get('success')],
             // Lazily evaluated: menu visibility and counters for the sidebar.
             'nav' => fn () => $request->user() ? [

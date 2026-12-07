@@ -4,7 +4,7 @@ import { Link, usePage } from '@inertiajs/react';
 
 export interface NavSection {
     label?: string;
-    items: (NavItem & { badge?: number })[];
+    items: (NavItem & { badge?: number; tour?: string })[];
 }
 
 /** Sidebar sections; an item is active on its own URL and on its sub-pages. */
@@ -23,7 +23,7 @@ export function NavMain({ sections }: { sections: NavSection[] }) {
                         {section.items.map((item) => {
                             const active = path === item.url || path.startsWith(`${item.url}/`);
                             return (
-                                <SidebarMenuItem key={item.title}>
+                                <SidebarMenuItem key={item.title} data-tour={item.tour}>
                                     <SidebarMenuButton
                                         asChild
                                         isActive={active}

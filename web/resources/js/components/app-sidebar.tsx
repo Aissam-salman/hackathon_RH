@@ -25,17 +25,17 @@ export function AppSidebar() {
         {
             items: isHr
                 ? [
-                      { title: 'Tableau de bord', url: '/dashboard', icon: LayoutDashboard },
-                      { title: 'Processus en cours', url: '/dossiers', icon: FolderOpen, badge: counts.reviews },
-                      { title: 'Historique', url: '/historique', icon: Archive },
-                      { title: 'Modèles', url: '/templates', icon: LibraryBig, badge: counts.templates },
-                      { title: 'Annuaire', url: '/annuaire', icon: BookUser },
+                      { title: 'Tableau de bord', url: '/dashboard', icon: LayoutDashboard, tour: 'dashboard' },
+                      { title: 'Processus en cours', url: '/dossiers', icon: FolderOpen, badge: counts.reviews, tour: 'dossiers' },
+                      { title: 'Historique', url: '/historique', icon: Archive, tour: 'history' },
+                      { title: 'Modèles', url: '/templates', icon: LibraryBig, badge: counts.templates, tour: 'templates' },
+                      { title: 'Annuaire', url: '/annuaire', icon: BookUser, tour: 'contacts' },
                   ]
                 : [
-                      { title: 'Tableau de bord', url: '/dashboard', icon: LayoutDashboard },
-                      ...(nav?.catalog ? [{ title: 'Formulaires', url: '/formulaires', icon: FilePlus2 }] : []),
-                      { title: 'Dossiers', url: '/dossiers', icon: FolderOpen, badge: counts.drafts + counts.reviews },
-                      { title: 'Historique', url: '/historique', icon: Archive },
+                      { title: 'Tableau de bord', url: '/dashboard', icon: LayoutDashboard, tour: 'dashboard' },
+                      ...(nav?.catalog ? [{ title: 'Formulaires', url: '/formulaires', icon: FilePlus2, tour: 'catalog' }] : []),
+                      { title: 'Dossiers', url: '/dossiers', icon: FolderOpen, badge: counts.drafts + counts.reviews, tour: 'dossiers' },
+                      { title: 'Historique', url: '/historique', icon: Archive, tour: 'history' },
                   ],
         },
     ];
@@ -58,7 +58,7 @@ export function AppSidebar() {
                 <NavMain sections={sections} />
             </SidebarContent>
 
-            <SidebarFooter>
+            <SidebarFooter data-tour="user-menu">
                 <NavUser />
             </SidebarFooter>
         </Sidebar>
