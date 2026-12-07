@@ -13,7 +13,7 @@ class FormValidationRejected extends Notification
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -28,5 +28,16 @@ class FormValidationRejected extends Notification
         }
 
         return $mail->action('Voir le dossier', route('dossiers.show', $this->dossier));
+    }
+
+    /** In-app notification (bell). @return array{title: string, body: string, url: string, tone: string} */
+    public function toArray(object $notifiable): array
+    {
+        return [
+            'title' => 'Formulaire refusé',
+            'body' => "« {$this->dossier->templateVersion->template->name} » est à corriger.",
+            'url' => route('dossiers.show', $this->dossier),
+            'tone' => 'error',
+        ];
     }
 }

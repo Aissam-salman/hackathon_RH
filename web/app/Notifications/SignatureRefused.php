@@ -14,7 +14,7 @@ class SignatureRefused extends Notification
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -29,5 +29,16 @@ class SignatureRefused extends Notification
         }
 
         return $mail->action('Voir le dossier', route('dossiers.show', $this->dossier));
+    }
+
+    /** In-app notification (bell). @return array{title: string, body: string, url: string, tone: string} */
+    public function toArray(object $notifiable): array
+    {
+        return [
+            'title' => 'Signature refusée',
+            'body' => "« {$this->dossier->templateVersion->template->name} » : {$this->step->signer_name} a refusé de signer.",
+            'url' => route('dossiers.show', $this->dossier),
+            'tone' => 'error',
+        ];
     }
 }

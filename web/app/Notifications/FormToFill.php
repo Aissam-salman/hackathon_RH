@@ -14,7 +14,7 @@ class FormToFill extends Notification
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -25,5 +25,16 @@ class FormToFill extends Notification
             ->line("{$this->sender->name} (RH) vous demande de remplir le formulaire « {$this->dossier->templateVersion->template->name} ».")
             ->line('Vous pouvez enregistrer un brouillon et le reprendre plus tard avant de le soumettre.')
             ->action('Remplir le formulaire', route('dossiers.edit', $this->dossier));
+    }
+
+    /** In-app notification (bell). @return array{title: string, body: string, url: string, tone: string} */
+    public function toArray(object $notifiable): array
+    {
+        return [
+            'title' => 'Formulaire à remplir',
+            'body' => "{$this->sender->name} vous demande de remplir « {$this->dossier->templateVersion->template->name} ».",
+            'url' => route('dossiers.edit', $this->dossier),
+            'tone' => 'action',
+        ];
     }
 }

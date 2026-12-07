@@ -13,7 +13,7 @@ class FormAwaitingValidation extends Notification
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -24,5 +24,16 @@ class FormAwaitingValidation extends Notification
             ->line("{$this->dossier->requester->name} a soumis le formulaire « {$this->dossier->templateVersion->template->name} ».")
             ->line("Il attend votre validation avant l'envoi aux signataires.")
             ->action('Examiner le formulaire', route('dossiers.show', $this->dossier));
+    }
+
+    /** In-app notification (bell). @return array{title: string, body: string, url: string, tone: string} */
+    public function toArray(object $notifiable): array
+    {
+        return [
+            'title' => 'Formulaire à valider',
+            'body' => "{$this->dossier->requester->name} a soumis « {$this->dossier->templateVersion->template->name} ».",
+            'url' => route('dossiers.show', $this->dossier),
+            'tone' => 'action',
+        ];
     }
 }

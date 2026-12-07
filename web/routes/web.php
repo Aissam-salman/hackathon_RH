@@ -7,6 +7,7 @@ use App\Http\Controllers\Dossiers\DossierActionController;
 use App\Http\Controllers\Dossiers\DossierController;
 use App\Http\Controllers\Dossiers\FormCatalogController;
 use App\Http\Controllers\Dossiers\ReviewController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\Signing\SignController;
 use App\Http\Controllers\Templates\ContactController;
@@ -21,6 +22,9 @@ Route::redirect('/', '/dashboard')->name('home');
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::post('onboarding/complete', [OnboardingController::class, 'complete'])->name('onboarding.complete');
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::get('notifications/{notification}/open', [NotificationController::class, 'open'])->whereUuid('notification')->name('notifications.open');
 
     // HR launches processes from the template list; employees fill in self-service forms from this catalog.
     Route::get('formulaires', FormCatalogController::class)->name('forms.catalog');

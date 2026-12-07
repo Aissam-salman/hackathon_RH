@@ -13,7 +13,7 @@ class DossierCompleted extends Notification
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -23,5 +23,16 @@ class DossierCompleted extends Notification
             ->greeting('Bonjour,')
             ->line("Toutes les signatures de « {$this->dossier->templateVersion->template->name} » ont été recueillies.")
             ->action('Voir le dossier', route('dossiers.show', $this->dossier));
+    }
+
+    /** In-app notification (bell). @return array{title: string, body: string, url: string, tone: string} */
+    public function toArray(object $notifiable): array
+    {
+        return [
+            'title' => 'Dossier signé',
+            'body' => "Toutes les signatures de « {$this->dossier->templateVersion->template->name} » sont recueillies.",
+            'url' => route('dossiers.show', $this->dossier),
+            'tone' => 'success',
+        ];
     }
 }
