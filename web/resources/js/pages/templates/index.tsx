@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { WordDropZone } from '@/components/word-drop-zone';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -76,7 +77,9 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
         return () => window.clearInterval(timer);
     }, [running]);
 
+    const [dropError, setDropError] = useState<string | null>(null);
     const pickFiles = (files: File[]) => {
+        setDropError(null);
         upload.transform(() => ({ documents: files }));
         upload.post(route('templates.import'), { forceFormData: true });
     };
@@ -91,7 +94,8 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                     <div>
                         <h1 className="page-title">Modèles</h1>
                         <p className="text-muted-foreground">
-                            Importez un ou plusieurs formulaires Word (jusqu'à 10 à la fois), puis lancez-les pour les faire remplir et signer.
+                            Importez ou glissez-déposez un ou plusieurs formulaires Word (jusqu'à 10 à la fois), puis lancez-les pour les faire
+                            remplir et signer.
                         </p>
                     </div>
                     <input
@@ -112,7 +116,7 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                     </Button>
                 </div>
 
-                <InputError message={uploadError} />
+                <InputError message={uploadError ?? dropError ?? undefined} />
                 <FlashMessage />
 
                 {imports.map((item) => (
@@ -153,7 +157,7 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                     <div className="text-muted-foreground flex flex-col items-center gap-3 rounded-lg border border-dashed py-16 text-center">
                         <FileText className="size-8" />
                         <p>Aucun modèle pour le moment.</p>
-                        <p className="text-sm">Importez votre premier formulaire Word pour commencer.</p>
+                        <p className="text-sm">Importez votre premier formulaire Word, ou glissez-le directement sur cette page.</p>
                     </div>
                 ) : (
                     <ul className="divide-y rounded-lg border">
@@ -186,6 +190,7 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                 )}
             </div>
 
+            <WordDropZone label="Déposez vos formulaires Word" onFiles={pickFiles} onRejected={setDropError} disabled={upload.processing} />
             {launching && <LaunchDialog template={launching} people={people} onClose={() => setLaunching(null)} />}
         </AppLayout>
     );

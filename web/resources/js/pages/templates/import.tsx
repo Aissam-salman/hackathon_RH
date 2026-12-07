@@ -4,6 +4,7 @@ import InputError from '@/components/input-error';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { WordDropZone } from '@/components/word-drop-zone';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -39,6 +40,13 @@ export default function ImportShow({ document, proposals }: Props) {
         return () => window.clearInterval(timer);
     }, [running]);
 
+    const [dropError, setDropError] = useState<string | null>(null);
+    const replaceWith = (file: File) => {
+        setDropError(null);
+        replace.transform(() => ({ document: file, replaces: document.id }));
+        replace.post(route('templates.import'), { forceFormData: true });
+    };
+
     const cancel = () =>
         router.delete(route('imports.cancel', document.id), { onStart: () => setCancelling(true), onFinish: () => setCancelling(false) });
 
@@ -65,9 +73,7 @@ export default function ImportShow({ document, proposals }: Props) {
                 onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = '';
-                    if (!file) return;
-                    replace.transform(() => ({ document: file, replaces: document.id }));
-                    replace.post(route('templates.import'), { forceFormData: true });
+                    if (file) replaceWith(file);
                 }}
             />
             <div className="mx-auto w-full max-w-4xl space-y-6 p-4">
@@ -83,7 +89,7 @@ export default function ImportShow({ document, proposals }: Props) {
                     {!notAForm && actions('sm')}
                 </div>
 
-                <InputError message={errors.import ?? Object.values(replace.errors as Record<string, string>)[0]} />
+                <InputError message={errors.import ?? Object.values(replace.errors as Record<string, string>)[0] ?? dropError ?? undefined} />
 
                 {running && <ImportProgress state={document} />}
 
@@ -106,8 +112,8 @@ export default function ImportShow({ document, proposals }: Props) {
                         <FileQuestion className="text-muted-foreground size-10" />
                         <h2 className="text-lg font-semibold">Ce document ne ressemble pas à un formulaire</h2>
                         <p className="text-muted-foreground max-w-md">
-                            Aucune question à remplir n'y a été trouvée. Choisissez le bon fichier Word, ou annulez cet import : rien ne sera
-                            conservé.
+                            Aucune question à remplir n'y a été trouvée. Choisissez (ou glissez ici) le bon fichier Word, ou annulez cet import : rien
+                            ne sera conservé.
                         </p>
                         <div className="mt-2">{actions('default')}</div>
                     </div>
@@ -146,6 +152,13 @@ export default function ImportShow({ document, proposals }: Props) {
                 )}
             </div>
 
+            <WordDropZone
+                label="Déposez le bon document Word"
+                multiple={false}
+                onFiles={([file]) => replaceWith(file)}
+                onRejected={setDropError}
+                disabled={busy}
+            />
             <ConfirmDialog
                 open={confirmCancel}
                 onOpenChange={setConfirmCancel}
