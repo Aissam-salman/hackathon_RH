@@ -180,10 +180,12 @@ final class Circuit
     /**
      * Turns the template workflow into concrete steps with a person and an email each (CDC 6.1).
      *
+     * Throws a ValidationException listing every step that still lacks a person.
+     *
      * @param  array<string, int>  $designations
      * @return list<array<string, mixed>>
      */
-    private static function resolveSteps(Dossier $dossier, array $designations): array
+    public static function resolveSteps(Dossier $dossier, array $designations): array
     {
         $steps = [];
         $errors = [];
@@ -191,6 +193,7 @@ final class Circuit
         foreach ($dossier->templateVersion->workflow['steps'] ?? [] as $step) {
             [$name, $email] = match ($step['signer_source']) {
                 'requester' => [$dossier->requester->name, $dossier->requester->email],
+                'employee' => [$dossier->employee?->name, $dossier->employee?->email],
                 'designate' => (function () use ($step, $designations) {
                     $contact = isset($designations[$step['id']]) ? Contact::find($designations[$step['id']]) : null;
 
@@ -200,7 +203,9 @@ final class Circuit
             };
 
             if (! $email) {
-                $errors["designations.{$step['id']}"] = "Désignez la personne pour l'étape « {$step['role_label']} ».";
+                $errors["designations.{$step['id']}"] = $step['signer_source'] === 'employee'
+                    ? "Aucun salarié concerné n'est renseigné pour l'étape « {$step['role_label']} »."
+                    : "Désignez la personne pour l'étape « {$step['role_label']} ».";
             }
 
             $steps[] = [

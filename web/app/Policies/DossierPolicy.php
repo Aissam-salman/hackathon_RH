@@ -16,8 +16,7 @@ class DossierPolicy
 {
     public function view(User $user, Dossier $dossier): bool
     {
-        return $dossier->requester_id === $user->id
-            || $dossier->validator_id === $user->id
+        return in_array($user->id, [$dossier->requester_id, $dossier->employee_id, $dossier->validator_id, $dossier->distributed_by], true)
             || $user->hasAnyRole(['admin', 'rh']);
     }
 
@@ -31,6 +30,12 @@ class DossierPolicy
     public function review(User $user, Dossier $dossier): bool
     {
         return $dossier->validator_id === $user->id && $dossier->state instanceof PendingValidation;
+    }
+
+    /** HR can start a dossier on behalf of an employee and send forms to employees. */
+    public function actForOthers(User $user): bool
+    {
+        return $user->hasAnyRole(['admin', 'rh']);
     }
 
     /** After a rejected validation the requester may correct and resubmit (process to be confirmed, CDC 10). */

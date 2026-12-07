@@ -2,7 +2,8 @@ import type { Workflow } from '@/types/form-dsl';
 
 const sourceLabel = {
     preset: null,
-    requester: 'Le demandeur',
+    requester: 'La personne qui remplit',
+    employee: 'Le salarié concerné',
     designate: 'À désigner avant envoi',
 } as const;
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dossiers;
 
 use App\Audit\AuditLog;
+use App\Enums\ReviewDecision;
 use App\Forms\FormSchema;
 use App\Forms\RulesBuilder;
 use App\Http\Controllers\Controller;
@@ -15,6 +16,7 @@ use App\Models\FormTemplate;
 use App\Models\Step;
 use App\Models\User;
 use App\Notifications\FormAwaitingValidation;
+use App\Signing\Circuit;
 use App\States\Dossier\PendingValidation;
 use App\Support\SafeNotify;
 use Illuminate\Http\RedirectResponse;
@@ -33,9 +35,11 @@ class DossierController extends Controller
         $user = $request->user();
 
         $dossiers = Dossier::query()
-            ->with('templateVersion.template', 'requester')
+            ->with('templateVersion.template', 'requester', 'employee')
             ->unless($user->hasAnyRole(['admin', 'rh']), fn ($query) => $query
-                ->where(fn ($q) => $q->where('requester_id', $user->id)->orWhere('validator_id', $user->id)))
+                ->where(fn ($q) => $q->where('requester_id', $user->id)
+                    ->orWhere('employee_id', $user->id)
+                    ->orWhere('validator_id', $user->id)))
             ->latest('updated_at')
             ->get()
             ->map(fn (Dossier $dossier) => [
@@ -44,6 +48,7 @@ class DossierController extends Controller
                 'template' => $dossier->templateVersion->template->name,
                 'version' => $dossier->templateVersion->number,
                 'requester' => $dossier->requester->name,
+                'employee' => $dossier->employee?->name,
                 'state' => ['name' => $dossier->state->getValue(), 'label' => $dossier->state->label()],
                 'editable' => $user->can('update', $dossier),
                 'updated_at' => $dossier->updated_at->toIso8601String(),
@@ -57,9 +62,18 @@ class DossierController extends Controller
         $version = $template->publishedVersion;
         abort_unless($version, 404);
 
+        $user = $request->user();
+        $employeeId = $request->validate(['employee_id' => ['nullable', 'integer', 'exists:users,id']])['employee_id'] ?? null;
+
+        // HR may fill a form on behalf of an employee; anyone else fills their own.
+        if ($employeeId && $employeeId !== $user->id) {
+            Gate::authorize('actForOthers', Dossier::class);
+        }
+
         $dossier = Dossier::create([
             'template_version_id' => $version->id,
-            'requester_id' => $request->user()->id,
+            'requester_id' => $user->id,
+            'employee_id' => $employeeId ?? ($user->hasAnyRole(['admin', 'rh']) ? null : $user->id),
             'data' => collect(FormSchema::fields($version->schema))
                 ->filter(fn (array $field) => array_key_exists('default', $field))
                 ->mapWithKeys(fn (array $field) => [$field['id'] => $field['default']])
@@ -130,7 +144,14 @@ class DossierController extends Controller
             return to_route('dossiers.show', $dossier);
         }
 
-        return Inertia::render('dossiers/edit', $this->payload($dossier));
+        $user = request()->user();
+        $selfValidation = $this->validatorFor($dossier)?->id === $user->id;
+
+        return Inertia::render('dossiers/edit', [
+            ...$this->payload($dossier),
+            'self_validation' => $selfValidation,
+            'contacts' => $selfValidation ? Contact::orderBy('name')->get(['id', 'name', 'email', 'job_title']) : [],
+        ]);
     }
 
     /** Save as draft: no completeness check, unknown keys are dropped. */
@@ -156,14 +177,22 @@ class DossierController extends Controller
         $validated = Validator::make($data, RulesBuilder::rules($schema, $data), [], RulesBuilder::attributes($schema))
             ->validate();
 
-        // Who validates is still to be decided (CDC 10): the template's validator, else the first user with the role.
-        $validator = $dossier->templateVersion->validator ?? User::role('validator')->orderBy('id')->first();
+        $validator = $this->validatorFor($dossier);
 
         if (! $validator) {
             throw ValidationException::withMessages(['dossier' => 'Aucun validateur n\'est désigné pour ce formulaire.']);
         }
 
-        DB::transaction(function () use ($dossier, $validated, $request, $validator) {
+        // HR filling a form they validate themselves: submit and approve in one action.
+        // The approval is still recorded as a review (author, date), as the CDC requires.
+        $validateNow = $request->boolean('validate_now') && $validator->id === $request->user()->id;
+        $designations = array_filter((array) $request->input('designations', []));
+
+        if ($validateNow) {
+            Circuit::resolveSteps($dossier, $designations);
+        }
+
+        DB::transaction(function () use ($dossier, $validated, $request, $validator, $validateNow) {
             $dossier->forceFill([
                 'data' => $validated,
                 'submitted_at' => now(),
@@ -174,8 +203,16 @@ class DossierController extends Controller
 
             AuditLog::record('dossier.submitted', $dossier, $request->user(), ['validator_id' => $validator->id]);
 
-            DB::afterCommit(fn () => SafeNotify::send($validator, new FormAwaitingValidation($dossier)));
+            if (! $validateNow) {
+                DB::afterCommit(fn () => SafeNotify::send($validator, new FormAwaitingValidation($dossier)));
+            }
         });
+
+        if ($validateNow) {
+            Circuit::review($dossier->fresh(), $request->user(), ReviewDecision::Approved, null, $designations);
+
+            return to_route('dossiers.show', $dossier)->with('success', 'Formulaire soumis et validé : le premier signataire a été invité.');
+        }
 
         return to_route('dossiers.show', $dossier)->with('success', 'Formulaire soumis : il attend maintenant sa validation.');
     }
@@ -185,7 +222,7 @@ class DossierController extends Controller
      */
     private function payload(Dossier $dossier): array
     {
-        $dossier->load('templateVersion.template', 'requester', 'attachments');
+        $dossier->load('templateVersion.template', 'requester', 'employee', 'attachments');
 
         return [
             'dossier' => [
@@ -194,6 +231,7 @@ class DossierController extends Controller
                 'template' => $dossier->templateVersion->template->name,
                 'version' => $dossier->templateVersion->number,
                 'requester' => $dossier->requester->name,
+                'employee' => $dossier->employee ? ['name' => $dossier->employee->name, 'email' => $dossier->employee->email] : null,
                 'state' => ['name' => $dossier->state->getValue(), 'label' => $dossier->state->label()],
                 'submitted_at' => $dossier->submitted_at?->toIso8601String(),
                 'data' => (object) ($dossier->data ?? []),
@@ -208,6 +246,12 @@ class DossierController extends Controller
                 'url' => route('attachments.show', $attachment),
             ]),
         ];
+    }
+
+    /** Who validates: the template's validator (by default the HR who published it), else the first validator. */
+    private function validatorFor(Dossier $dossier): ?User
+    {
+        return $dossier->templateVersion->validator ?? User::role('validator')->orderBy('id')->first();
     }
 
     /**

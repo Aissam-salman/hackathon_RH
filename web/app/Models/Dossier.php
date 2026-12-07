@@ -18,7 +18,7 @@ class Dossier extends Model
 {
     use HasStates, HasUlids;
 
-    protected $fillable = ['template_version_id', 'requester_id', 'validator_id', 'data'];
+    protected $fillable = ['template_version_id', 'requester_id', 'employee_id', 'distributed_by', 'validator_id', 'data'];
 
     protected function casts(): array
     {
@@ -46,6 +46,16 @@ class Dossier extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'employee_id');
+    }
+
+    public function distributor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'distributed_by');
     }
 
     public function validator(): BelongsTo

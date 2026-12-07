@@ -19,6 +19,7 @@ export interface DossierDetail {
     template: string;
     version: number;
     requester: string;
+    employee: { name: string; email: string } | null;
     state: DossierState;
     submitted_at: string | null;
     data: FormValues;

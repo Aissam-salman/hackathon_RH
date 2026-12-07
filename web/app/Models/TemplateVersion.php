@@ -97,6 +97,8 @@ class TemplateVersion extends Model
                 ->update(['status' => TemplateVersionStatus::Archived]);
 
             $this->forceFill([
+                // HR usually validates the forms built from the templates they publish.
+                'validator_id' => $this->validator_id ?? $publisher->id,
                 'status' => TemplateVersionStatus::Published,
                 'published_by' => $publisher->id,
                 'published_at' => now(),

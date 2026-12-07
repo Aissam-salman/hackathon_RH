@@ -49,7 +49,8 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
                                 <StateBadge state={dossier.state} />
                             </div>
                             <p className="text-muted-foreground text-sm">
-                                {dossier.reference} · {dossier.requester}
+                                {dossier.reference} · rempli par {dossier.requester}
+                                {dossier.employee && ` · concerne ${dossier.employee.name}`}
                                 {dossier.submitted_at && ` · soumis le ${formatLongDateTime(dossier.submitted_at)}`}
                             </p>
                         </div>

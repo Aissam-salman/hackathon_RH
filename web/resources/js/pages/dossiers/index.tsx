@@ -13,6 +13,7 @@ interface DossierRow {
     template: string;
     version: number;
     requester: string;
+    employee: string | null;
     state: DossierState;
     editable: boolean;
     updated_at: string;
@@ -43,7 +44,8 @@ export default function DossiersIndex({ dossiers }: { dossiers: DossierRow[] }) 
                             <tr>
                                 <th className="px-4 py-3 font-medium">Référence</th>
                                 <th className="px-4 py-3 font-medium">Formulaire</th>
-                                <th className="px-4 py-3 font-medium">Demandeur</th>
+                                <th className="px-4 py-3 font-medium">Rempli par</th>
+                                <th className="px-4 py-3 font-medium">Salarié concerné</th>
                                 <th className="px-4 py-3 font-medium">État</th>
                                 <th className="px-4 py-3 font-medium">Mis à jour</th>
                                 <th className="px-4 py-3" />
@@ -52,7 +54,7 @@ export default function DossiersIndex({ dossiers }: { dossiers: DossierRow[] }) 
                         <tbody>
                             {dossiers.length === 0 && (
                                 <tr>
-                                    <td colSpan={6} className="text-muted-foreground px-4 py-10 text-center">
+                                    <td colSpan={7} className="text-muted-foreground px-4 py-10 text-center">
                                         Aucun dossier pour le moment.
                                     </td>
                                 </tr>
@@ -64,6 +66,7 @@ export default function DossiersIndex({ dossiers }: { dossiers: DossierRow[] }) 
                                         {dossier.template} <span className="text-muted-foreground">v{dossier.version}</span>
                                     </td>
                                     <td className="px-4 py-3">{dossier.requester}</td>
+                                    <td className="px-4 py-3">{dossier.employee ?? '—'}</td>
                                     <td className="px-4 py-3">
                                         <StateBadge state={dossier.state} />
                                     </td>

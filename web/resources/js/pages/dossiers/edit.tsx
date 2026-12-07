@@ -1,23 +1,32 @@
 import { FlashMessage } from '@/components/flash-message';
 import { FormRenderer } from '@/components/form-renderer/form-renderer';
+import InputError from '@/components/input-error';
 import { StateBadge } from '@/components/state-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WorkflowSteps } from '@/components/workflow-steps';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
-import type { Attachment, DossierPageProps } from '@/types/dossier';
+import type { Attachment, Contact, DossierPageProps } from '@/types/dossier';
 import type { FormValues } from '@/types/form-dsl';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { Head, useForm } from '@inertiajs/react';
 import { AlertCircle, LoaderCircle, Save, Send } from 'lucide-react';
 import { useState } from 'react';
 
-type DossierForm = { data: Record<string, FormDataConvertible> };
+type DossierForm = { data: Record<string, FormDataConvertible>; validate_now: boolean; designations: Record<string, string> };
 
-export default function DossierEdit({ dossier, schema, workflow, attachments: initialAttachments }: DossierPageProps) {
-    const form = useForm<DossierForm>({ data: dossier.data as DossierForm['data'] });
+interface EditProps extends DossierPageProps {
+    self_validation: boolean;
+    contacts: Contact[];
+}
+
+export default function DossierEdit({ dossier, schema, workflow, attachments: initialAttachments, self_validation, contacts }: EditProps) {
+    const form = useForm<DossierForm>({ data: dossier.data as DossierForm['data'], validate_now: self_validation, designations: {} });
+    const toDesignate = self_validation ? workflow.steps.filter((step) => step.signer_source === 'designate') : [];
     const [attachments, setAttachments] = useState<Attachment[]>(initialAttachments);
     const [action, setAction] = useState<'save' | 'submit' | null>(null);
     const errors = form.errors as Record<string, string>;
@@ -88,6 +97,43 @@ export default function DossierEdit({ dossier, schema, workflow, attachments: in
                         onAttachmentUploaded={(attachment) => setAttachments((current) => [...current, attachment])}
                     />
 
+                    {self_validation && (
+                        <Card className="border-primary/30">
+                            <CardHeader>
+                                <CardTitle className="text-base">Validation et lancement du circuit</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-4 text-sm">
+                                <p className="text-muted-foreground">
+                                    Vous validez ce formulaire : la soumission vaut validation. Votre approbation est enregistrée dans l'historique,
+                                    le contenu est figé et le premier signataire est invité.
+                                </p>
+                                {toDesignate.map((step) => (
+                                    <div key={step.id} className="grid gap-2">
+                                        <Label>
+                                            {step.role_label} <span className="text-destructive">*</span>
+                                        </Label>
+                                        <Select
+                                            value={form.data.designations[step.id] ?? ''}
+                                            onValueChange={(value) => form.setData('designations', { ...form.data.designations, [step.id]: value })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Choisir la personne" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {contacts.map((contact) => (
+                                                    <SelectItem key={contact.id} value={String(contact.id)}>
+                                                        {contact.name} — {contact.email}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <InputError message={errors[`designations.${step.id}`]} />
+                                    </div>
+                                ))}
+                            </CardContent>
+                        </Card>
+                    )}
+
                     <div className="bg-background/95 sticky bottom-0 -mx-4 flex justify-end gap-3 border-t px-4 py-3 backdrop-blur">
                         <Button type="button" variant="outline" onClick={save} disabled={form.processing}>
                             {action === 'save' ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
@@ -95,7 +141,7 @@ export default function DossierEdit({ dossier, schema, workflow, attachments: in
                         </Button>
                         <Button type="submit" disabled={form.processing}>
                             {action === 'submit' ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-                            Soumettre pour validation
+                            {self_validation ? 'Soumettre et lancer les signatures' : 'Soumettre pour validation'}
                         </Button>
                     </div>
                 </form>
@@ -107,8 +153,9 @@ export default function DossierEdit({ dossier, schema, workflow, attachments: in
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <p className="text-muted-foreground text-sm">
-                                Après soumission, le formulaire est d'abord examiné par un validateur. Les signatures sont ensuite demandées dans cet
-                                ordre :
+                                {self_validation
+                                    ? 'Les signatures seront demandées dans cet ordre :'
+                                    : "Après soumission, le formulaire est d'abord examiné par un validateur. Les signatures sont ensuite demandées dans cet ordre :"}
                             </p>
                             <WorkflowSteps workflow={workflow} />
                         </CardContent>

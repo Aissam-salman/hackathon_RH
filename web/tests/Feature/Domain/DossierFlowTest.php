@@ -64,8 +64,10 @@ class DossierFlowTest extends TestCase
             ->get(route('forms.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('forms/index')
-                ->has('templates', 1)
-                ->where('templates.0.name', 'Rh1 - Demande de recrutement'));
+                ->has('templates', 2)
+                ->where('templates.0.name', 'Rh1 - Demande de recrutement')
+                ->where('can_act_for_others', false)
+                ->has('employees', 0));
     }
 
     public function test_requester_creates_a_draft_bound_to_the_published_version(): void
@@ -123,7 +125,7 @@ class DossierFlowTest extends TestCase
         $this->get(route('dossiers.edit', $dossier))->assertRedirect(route('dossiers.show', $dossier));
     }
 
-    public function test_assigned_validator_and_hr_can_view_but_other_requesters_cannot(): void
+    public function test_hr_validator_can_view_but_other_users_cannot(): void
     {
         $dossier = $this->createDossier();
         $this->post(route('dossiers.submit', $dossier), ['data' => $this->validData()]);
@@ -132,8 +134,9 @@ class DossierFlowTest extends TestCase
         $other->assignRole('requester');
 
         $this->actingAs($other)->get(route('dossiers.show', $dossier))->assertForbidden();
-        $this->actingAs(User::where('email', 'validator@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertOk();
+        $this->actingAs(User::where('email', 'validator@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertForbidden();
         $this->actingAs(User::where('email', 'rh@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertOk();
+        $this->actingAs(User::where('email', 'admin@hackrh.local')->first())->get(route('dossiers.show', $dossier))->assertOk();
 
         $this->actingAs($other)
             ->get(route('dossiers.index'))

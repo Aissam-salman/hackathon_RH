@@ -45,7 +45,8 @@ class SigningCircuitTest extends TestCase
         Notification::fake();
 
         $this->requester = User::where('email', 'requester@hackrh.local')->first();
-        $this->validator = User::where('email', 'validator@hackrh.local')->first();
+        // HR validates the forms built from the templates they publish.
+        $this->validator = User::where('email', 'rh@hackrh.local')->first();
         $this->rh = User::where('email', 'rh@hackrh.local')->first();
     }
 
@@ -109,7 +110,8 @@ class SigningCircuitTest extends TestCase
         $dossier = $this->submittedDossier();
 
         $this->actingAs($this->requester)->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
-        $this->actingAs($this->rh)->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs(User::where('email', 'validator@hackrh.local')->first())->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs(User::where('email', 'admin@hackrh.local')->first())->post(route('reviews.store', $dossier), ['decision' => 'approved'])->assertForbidden();
     }
 
     public function test_rejected_validation_informs_the_requester_and_never_starts_signatures(): void

@@ -69,8 +69,8 @@ export interface WorkflowStep {
     id: string;
     kind: StepKind | null;
     role_label: string;
-    /** preset: fixed person; requester: the person submitting; designate: chosen before the step is sent. */
-    signer_source: 'preset' | 'requester' | 'designate';
+    /** preset: fixed person; requester: the person filling in; employee: the employee concerned; designate: chosen at validation. */
+    signer_source: 'preset' | 'requester' | 'employee' | 'designate';
     signer: { name: string | null; email: string | null } | null;
     certainty?: Certainty;
     source?: string | null;

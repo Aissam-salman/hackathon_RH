@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Dossiers\AttachmentController;
+use App\Http\Controllers\Dossiers\DistributionController;
 use App\Http\Controllers\Dossiers\DossierActionController;
 use App\Http\Controllers\Dossiers\DossierController;
 use App\Http\Controllers\Dossiers\FormCatalogController;
@@ -21,6 +22,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('forms', FormCatalogController::class)->name('forms.index');
     Route::post('forms/{template}/dossiers', [DossierController::class, 'store'])->name('dossiers.store');
+    Route::post('forms/{template}/distribute', [DistributionController::class, 'store'])->name('forms.distribute');
 
     Route::get('dossiers', [DossierController::class, 'index'])->name('dossiers.index');
     Route::get('dossiers/{dossier}', [DossierController::class, 'show'])->name('dossiers.show');
