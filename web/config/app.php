@@ -15,6 +15,12 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Public sign-up page. Closed on a public demo: HR creates accounts.
+    'registration' => (bool) env('ALLOW_REGISTRATION', true),
+
+    // Password of the seeded demo accounts. Set a strong one on any public server.
+    'demo_password' => env('DEMO_PASSWORD', 'password'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

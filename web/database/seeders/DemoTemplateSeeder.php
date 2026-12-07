@@ -23,7 +23,7 @@ class DemoTemplateSeeder extends Seeder
             ['Salarié 3', 'salarie3@hackrh.local'],
             ['Salarié 4', 'salarie4@hackrh.local'],
         ] as [$name, $email]) {
-            User::firstOrCreate(['email' => $email], ['name' => $name, 'password' => 'password', 'email_verified_at' => now()])
+            User::firstOrCreate(['email' => $email], ['name' => $name, 'password' => config('app.demo_password'), 'email_verified_at' => now()])
                 ->syncRoles(['requester']);
         }
 

@@ -1,0 +1,63 @@
+# Production / demo deployment. See ../DEPLOY.md.
+#   docker compose -f compose.prod.yaml --env-file .env up -d --build
+x-app: &app
+    build:
+        context: .
+        dockerfile: docker/prod/Dockerfile
+    # Set by the deploy workflow (ghcr.io image of the release); local builds use stelogy-rh:latest.
+    image: '${APP_IMAGE:-stelogy-rh:latest}'
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+        - storage:/app/storage/app
+    depends_on:
+        - pgsql
+        - gotenberg
+        - mailpit
+
+services:
+    app:
+        <<: *app
+        environment:
+            RUN_MIGRATIONS: 'true'
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        volumes:
+            - storage:/app/storage/app
+            - caddy_data:/data
+            - caddy_config:/config
+
+    queue:
+        <<: *app
+        # Two workers: two Word analyses in parallel; also sends the e-mails.
+        command: ['sh', '-c', 'php artisan queue:work --tries=1 --timeout=900 --sleep=1 & php artisan queue:work --tries=1 --timeout=900 --sleep=1 & wait']
+
+    pgsql:
+        image: 'postgres:18-alpine'
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: '${DB_DATABASE}'
+            POSTGRES_USER: '${DB_USERNAME}'
+            POSTGRES_PASSWORD: '${DB_PASSWORD}'
+        volumes:
+            - pgsql:/var/lib/postgresql
+
+    gotenberg:
+        image: 'gotenberg/gotenberg:8'
+        restart: unless-stopped
+
+    mailpit:
+        image: 'axllent/mailpit:latest'
+        restart: unless-stopped
+        environment:
+            # Web mailbox protected by a login (user:password).
+            MP_UI_AUTH: '${MAILPIT_UI_AUTH}'
+            MP_MAX_MESSAGES: 2000
+
+volumes:
+    storage:
+    pgsql:
+    caddy_data:
+    caddy_config:

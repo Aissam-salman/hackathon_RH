@@ -1,0 +1,76 @@
+# Déploiement de la démo (VPS)
+
+Toute l'application tourne avec Docker sur un seul serveur : l'app (FrankenPHP, HTTPS automatique),
+2 workers d'analyse, Postgres, Gotenberg (Word/PDF) et Mailpit (boîte mail commune de la démo).
+
+## 1. Le serveur
+
+- **Hetzner Cloud CX22** (2 vCPU, 4 Go, ~5 €/mois) ou **Oracle Cloud Always Free** (VM ARM Ampere).
+- Ubuntu 24.04, accès SSH par clé.
+- Ports ouverts : **22, 80, 443** (pare-feu du fournisseur).
+
+Pas besoin de nom de domaine : avec l'IP du serveur, `sslip.io` en fournit un gratuitement.
+Exemple pour l'IP `203.0.113.10` : `203-0-113-10.sslip.io` (l'app) et `mail.203-0-113-10.sslip.io` (Mailpit).
+Les certificats HTTPS sont obtenus automatiquement.
+
+## 2. Installation (une fois)
+
+```bash
+# Docker
+curl -fsSL https://get.docker.com | sh
+
+# Code
+git clone https://github.com/Aissam-salman/hackathon_RH.git
+cd hackathon_RH/web
+git checkout feature/llm-import   # ou la branche à déployer
+
+# Configuration
+cp .env.production.example .env
+nano .env    # remplir toutes les valeurs CHANGE_ME (voir ci-dessous)
+
+# Clé de l'application (à coller dans APP_KEY du .env)
+docker compose -f compose.prod.yaml build
+docker compose -f compose.prod.yaml run --rm --no-deps --entrypoint php app artisan key:generate --show
+
+# Démarrage (les migrations s'exécutent au lancement)
+docker compose -f compose.prod.yaml up -d
+
+# Comptes et modèles de démo (mot de passe = DEMO_PASSWORD)
+docker compose -f compose.prod.yaml exec app php artisan db:seed --force
+```
+
+Valeurs à remplir dans `.env` :
+
+| Variable | Exemple |
+|---|---|
+| `SERVER_NAME` | `203-0-113-10.sslip.io` |
+| `APP_URL` | `https://203-0-113-10.sslip.io` |
+| `DEMO_PASSWORD` | un mot de passe solide, communiqué aux participants |
+| `DB_PASSWORD` | un mot de passe aléatoire |
+| `MAILPIT_UI_AUTH` | `demo:un-autre-mot-de-passe` (accès à la boîte mail) |
+| `OPENROUTER_API_KEY` | votre clé OpenRouter |
+
+## 3. Pendant la démo
+
+- Application : `https://<SERVER_NAME>`. Comptes : `rh1@hackrh.local`, `salarie1@` … `salarie4@`, `validateur1@`, `admin1@` (mot de passe `DEMO_PASSWORD`).
+- **Boîte mail commune** : `https://mail.<SERVER_NAME>` (identifiants de `MAILPIT_UI_AUTH`). Tous les e-mails
+  (invitations à remplir, liens de signature, notifications) y arrivent ; aucun e-mail réel n'est envoyé.
+- L'inscription libre est fermée (`ALLOW_REGISTRATION=false`).
+
+## 4. Mettre à jour
+
+```bash
+cd hackathon_RH && git pull
+cd web && docker compose -f compose.prod.yaml up -d --build
+```
+
+## 5. Utile
+
+```bash
+docker compose -f compose.prod.yaml ps                 # état des services
+docker compose -f compose.prod.yaml logs -f app queue  # journaux
+docker compose -f compose.prod.yaml exec app php artisan tinker
+```
+
+Les données (base, fichiers importés, certificats) sont dans des volumes Docker et survivent aux mises à jour.
+Pour repartir de zéro : `docker compose -f compose.prod.yaml down -v` (supprime **toutes** les données).

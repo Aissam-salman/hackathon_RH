@@ -1,0 +1,22 @@
+{
+	frankenphp
+	# Let's Encrypt account e-mail (optional).
+	email {$ACME_EMAIL:}
+}
+
+# The application. SERVER_NAME is a domain (e.g. 1-2-3-4.sslip.io): HTTPS certificates are automatic.
+{$SERVER_NAME} {
+	root * /app/public
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	php_server
+}
+
+# Shared demo mailbox (Mailpit). Its own login protects it (MP_UI_AUTH).
+mail.{$SERVER_NAME} {
+	reverse_proxy mailpit:8025
+}

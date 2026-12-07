@@ -302,7 +302,9 @@ class TemplateImportTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame([], $version->fresh()->publicationBlockers());
 
-        $this->post(route('versions.publish', $version))->assertRedirect(route('templates.index'));
+        // The other form of the same Word document is still a draft: publishing leads to it.
+        $other = TemplateVersion::where('status', TemplateVersionStatus::Draft)->whereKeyNot($version->id)->first();
+        $this->post(route('versions.publish', $version))->assertRedirect(route('versions.edit', $other));
 
         $version->refresh();
         $this->assertSame(TemplateVersionStatus::Published, $version->status);
@@ -473,5 +475,44 @@ class TemplateImportTest extends TestCase
         $this->assertSame('manager1@hackrh.local', $steps['Responsable hiérarchique']['signer']['email']);
         // Still to be confirmed by HR.
         $this->assertFalse($steps['DRH']['confirmed']);
+    }
+
+    public function test_several_word_files_are_queued_at_once(): void
+    {
+        $this->fakeLlm();
+
+        $this->actingAs($this->hr)->post(route('templates.import'), ['documents' => [
+            $this->upload('Rh1  Formulaire interne - demande de recrutement STELOGY.docx'),
+            $this->upload('Rh8 - Formulaire Modification de situation.docx'),
+        ]])->assertRedirect(route('templates.index'));
+
+        $this->assertSame(2, SourceDocument::count());
+        $this->assertSame(['done', 'done'], SourceDocument::pluck('status')->all());
+
+        $this->post(route('templates.import'), ['documents' => [
+            $this->upload('Rh8 - Formulaire Modification de situation.docx'),
+            UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'),
+        ]])->assertSessionHasErrors('documents.1');
+        $this->assertSame(2, SourceDocument::count());
+    }
+
+    public function test_publishing_leads_to_the_next_draft_to_review(): void
+    {
+        $this->fakeLlm();
+        $this->actingAs($this->hr)->post(route('templates.import'), ['document' => $this->upload('Rh10 - Demande de formation.docx')]);
+        [$first, $second] = TemplateVersion::where('source_document_id', SourceDocument::first()->id)->orderBy('id')->get()->all();
+
+        $schema = $first->schema;
+        foreach ($schema['sections'] as &$section) {
+            foreach ($section['fields'] as &$field) {
+                $field['required'] = 'optional';
+            }
+        }
+        unset($section, $field);
+        $this->put(route('versions.update', $first), ['schema' => $schema, 'workflow' => ['steps' => [
+            ['id' => 'employee', 'kind' => 'signature', 'role_label' => 'Salarié', 'signer_source' => 'employee', 'signer' => null, 'confirmed' => true],
+        ]]])->assertSessionHasNoErrors();
+
+        $this->post(route('versions.publish', $first))->assertRedirect(route('versions.edit', $second));
     }
 }

@@ -70,33 +70,50 @@ class TemplateController extends Controller
         ]);
     }
 
+    /**
+     * One or several Word files: each is queued for analysis (two run in parallel).
+     * HR can leave and come back to review the drafts.
+     */
     public function import(Request $request): RedirectResponse
     {
         Gate::authorize('manage-templates');
 
+        $docx = ['file', 'max:10240', 'mimes:docx', 'mimetypes:application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip,application/octet-stream'];
         $request->validate([
-            'document' => ['required', 'file', 'max:10240', 'mimes:docx', 'mimetypes:application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip,application/octet-stream'],
+            'documents' => ['required_without:document', 'array', 'max:10'],
+            'documents.*' => $docx,
+            'document' => ['required_without:documents', ...$docx],
         ], [
+            'documents.*.mimes' => 'Seuls les fichiers Word .docx sont pris en charge : « :input » n\'en est pas un.',
+            'documents.*.mimetypes' => 'Seuls les fichiers Word .docx sont pris en charge.',
+            'documents.*.max' => 'Un fichier dépasse 10 Mo.',
+            'documents.max' => 'Importez au plus 10 fichiers à la fois.',
             'document.mimes' => 'Seuls les fichiers Word .docx sont pris en charge pour le moment.',
             'document.mimetypes' => 'Seuls les fichiers Word .docx sont pris en charge pour le moment.',
         ]);
 
-        $file = $request->file('document');
-        $document = SourceDocument::create([
-            'original_name' => $file->getClientOriginalName(),
-            'disk' => 'local',
-            'path' => $file->store('source-documents', 'local'),
-            'mime_type' => $file->getMimeType(),
-            'size' => $file->getSize(),
-            'sha256' => hash_file('sha256', $file->getRealPath()),
-            'uploaded_by' => $request->user()->id,
-            'status' => 'pending',
-            'stage' => 'En file d\'attente',
-        ]);
+        $files = $request->file('documents') ?? [$request->file('document')];
+        $documents = [];
 
-        AnalyzeSourceDocument::dispatch($document->id);
+        foreach ($files as $file) {
+            $documents[] = $document = SourceDocument::create([
+                'original_name' => $file->getClientOriginalName(),
+                'disk' => 'local',
+                'path' => $file->store('source-documents', 'local'),
+                'mime_type' => $file->getMimeType(),
+                'size' => $file->getSize(),
+                'sha256' => hash_file('sha256', $file->getRealPath()),
+                'uploaded_by' => $request->user()->id,
+                'status' => 'pending',
+                'stage' => 'En file d\'attente',
+            ]);
+            AnalyzeSourceDocument::dispatch($document->id);
+        }
 
-        return to_route('imports.show', $document);
+        // One file: follow its analysis. Several: the template list shows every analysis in progress.
+        return count($documents) === 1
+            ? to_route('imports.show', $documents[0])
+            : to_route('templates.index')->with('success', count($documents).' documents en cours d\'analyse. Vous pouvez quitter cette page : les brouillons vous attendront ici.');
     }
 
     public function showImport(SourceDocument $document): Response

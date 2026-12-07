@@ -47,7 +47,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Modèles', href: '/templates' }
 
 export default function TemplatesIndex({ templates, imports, people }: { templates: TemplateRow[]; imports: ImportRow[]; people: Person[] }) {
     const input = useRef<HTMLInputElement>(null);
-    const upload = useForm<{ document: File | null }>({ document: null });
+    const upload = useForm<{ documents: File[] }>({ documents: [] });
     const [launching, setLaunching] = useState<TemplateRow | null>(null);
     const running = imports.some((i) => i.status !== 'failed');
 
@@ -58,10 +58,12 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
         return () => window.clearInterval(timer);
     }, [running]);
 
-    const pickFile = (file: File) => {
-        upload.transform(() => ({ document: file }));
+    const pickFiles = (files: File[]) => {
+        upload.transform(() => ({ documents: files }));
         upload.post(route('templates.import'), { forceFormData: true });
     };
+    // Errors can be about the batch or about one file (documents.0, documents.1…).
+    const uploadError = Object.values(upload.errors as Record<string, string>)[0];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -70,26 +72,29 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h1 className="page-title">Modèles</h1>
-                        <p className="text-muted-foreground">Importez un formulaire Word, puis lancez-le pour le faire remplir et signer.</p>
+                        <p className="text-muted-foreground">
+                            Importez un ou plusieurs formulaires Word (jusqu'à 10 à la fois), puis lancez-les pour les faire remplir et signer.
+                        </p>
                     </div>
                     <input
                         ref={input}
                         type="file"
                         accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        multiple
                         className="hidden"
                         onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) pickFile(file);
+                            const files = Array.from(e.target.files ?? []);
+                            if (files.length > 0) pickFiles(files);
                             e.target.value = '';
                         }}
                     />
                     <Button variant="brand" size="lg" onClick={() => input.current?.click()} disabled={upload.processing}>
                         {upload.processing ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}
-                        Importer un Word
+                        Importer des Word
                     </Button>
                 </div>
 
-                <InputError message={upload.errors.document} />
+                <InputError message={uploadError} />
                 <FlashMessage />
 
                 {imports.map((item) => (

@@ -32,7 +32,8 @@ services:
     # Background jobs (Word analysis, emails). Same image as the app, started with `sail up`.
     queue:
         image: 'sail-8.5/app'
-        command: ['php', 'artisan', 'queue:work', '--tries=1', '--timeout=900', '--sleep=1']
+        # Two workers: two Word analyses run in parallel (LLM calls mostly wait on the network).
+        command: ['sh', '-c', 'php artisan queue:work --tries=1 --timeout=900 --sleep=1 & php artisan queue:work --tries=1 --timeout=900 --sleep=1 & wait']
         restart: unless-stopped
         environment:
             WWWUSER: '${WWWUSER}'

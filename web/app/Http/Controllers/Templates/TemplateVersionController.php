@@ -119,6 +119,12 @@ class TemplateVersionController extends Controller
 
         AuditLog::record('template.published', null, $request->user(), ['template_version_id' => $version->id, 'number' => $version->number]);
 
+        // Reviewing a batch: go straight to the next draft waiting for review.
+        $next = TemplateVersion::where('status', TemplateVersionStatus::Draft)->whereKeyNot($version->id)->oldest('id')->with('template')->first();
+        if ($next) {
+            return to_route('versions.edit', $next)->with('success', "« {$version->template->name} » est publié. Modèle suivant à vérifier : « {$next->template->name} ».");
+        }
+
         return to_route('templates.index')->with('success', "« {$version->template->name} » version {$version->number} est publiée.");
     }
 

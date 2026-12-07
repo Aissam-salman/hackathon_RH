@@ -11,6 +11,10 @@ Shared HR docs:
 - https://fshare.e-dune.info/shares/cool-queen-raspy-waterfall-sbtn8
 - https://fshare.e-dune.info/shares/icy-bush-tight-block-4g9jx
 
+## Deployment (demo)
+
+See [`DEPLOY.md`](DEPLOY.md): one VPS, Docker Compose, automatic HTTPS, shared Mailpit mailbox.
+
 ## Requirements
 
 - **Docker** (Docker Desktop, OrbStack, Colima, Podman…) with Compose — give the VM at least 4 GB of memory

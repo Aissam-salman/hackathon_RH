@@ -32,7 +32,7 @@ class DatabaseSeeder extends Seeder
         foreach ($demoUsers as [$name, $email, $role]) {
             $user = User::firstOrCreate(
                 ['email' => $email],
-                ['name' => $name, 'password' => 'password', 'email_verified_at' => now()],
+                ['name' => $name, 'password' => config('app.demo_password'), 'email_verified_at' => now()],
             );
             $user->syncRoles([$role]);
         }
