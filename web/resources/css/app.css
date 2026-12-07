@@ -7,8 +7,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-    --font-sans:
-        'Montserrat', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Montserrat', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     /* Stelogy brand palette (read from stelogy.com stylesheet). */
     /* Stelogy institutional palette (presentation 2026): anthracite #282933, lemon yellow #FFEA27. */
@@ -192,7 +191,8 @@
         height: 18px;
         margin-left: 14px;
         vertical-align: middle;
-        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 18' fill='none'%3E%3Cpath d='M0 16 H44 V2 H96' stroke='%23ffea27' stroke-width='2'/%3E%3C/svg%3E") no-repeat center / contain;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 18' fill='none'%3E%3Cpath d='M0 16 H44 V2 H96' stroke='%23ffea27' stroke-width='2'/%3E%3C/svg%3E")
+            no-repeat center / contain;
     }
 }
 
