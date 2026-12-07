@@ -76,13 +76,6 @@ export default function ImportShow({ document, proposals }: Props) {
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-3">
-                                        {proposal.notes.length > 0 && (
-                                            <ul className="text-muted-foreground list-disc space-y-1 pl-4 text-sm">
-                                                {proposal.notes.map((note, i) => (
-                                                    <li key={i}>{note}</li>
-                                                ))}
-                                            </ul>
-                                        )}
                                         <Button asChild>
                                             <Link href={route('versions.edit', proposal.version_id)}>Vérifier et corriger</Link>
                                         </Button>

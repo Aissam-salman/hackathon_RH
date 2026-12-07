@@ -1,232 +1,373 @@
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
 import InputError from '@/components/input-error';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
-import { formatDateTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Archive, ArchiveRestore, FileUp, LoaderCircle, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
-
-interface VersionRow {
-    id: number;
-    number: number;
-    status: 'draft' | 'published' | 'archived';
-    published_at: string | null;
-    blockers: number;
-}
+import { AlertCircle, ArchiveRestore, FileText, FileUp, LoaderCircle, MoreHorizontal, Pencil, Play, Send, User, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface TemplateRow {
     id: number;
     name: string;
-    description: string | null;
     dossier_count: number;
     listed: boolean;
     restorable: boolean;
-    versions: VersionRow[];
+    published_version_id: number | null;
+    draft_version_id: number | null;
+    has_employee_step: boolean;
 }
 
 interface ImportRow {
     id: number;
     name: string;
-    status: 'pending' | 'analyzing' | 'done' | 'failed';
+    status: 'pending' | 'analyzing' | 'failed';
     error: string | null;
-    created_at: string;
+    progress: number;
+    stage: string | null;
+}
+
+interface Person {
+    id: number;
+    name: string;
+    email: string;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Modèles', href: '/templates' }];
-const importStatus: Record<ImportRow['status'], string> = { pending: 'En attente', analyzing: 'Analyse…', done: 'Analysé', failed: 'Échec' };
 
-export default function TemplatesIndex({ templates, imports }: { templates: TemplateRow[]; imports: ImportRow[] }) {
+export default function TemplatesIndex({ templates, imports, people }: { templates: TemplateRow[]; imports: ImportRow[]; people: Person[] }) {
     const input = useRef<HTMLInputElement>(null);
-    const form = useForm<{ document: File | null }>({ document: null });
+    const upload = useForm<{ document: File | null }>({ document: null });
+    const [launching, setLaunching] = useState<TemplateRow | null>(null);
+    const running = imports.some((i) => i.status !== 'failed');
 
-    const upload = (file: File) => {
-        form.setData('document', file);
-        form.transform(() => ({ document: file }));
-        form.post(route('templates.import'), { forceFormData: true });
+    // Keep running analyses up to date on this page.
+    useEffect(() => {
+        if (!running) return;
+        const timer = window.setInterval(() => router.reload({ only: ['imports', 'templates'] }), 3000);
+        return () => window.clearInterval(timer);
+    }, [running]);
+
+    const pickFile = (file: File) => {
+        upload.transform(() => ({ document: file }));
+        upload.post(route('templates.import'), { forceFormData: true });
     };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Modèles" />
-            <div className="mx-auto w-full max-w-6xl space-y-6 p-4">
+            <div className="mx-auto w-full max-w-5xl space-y-6 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">Modèles de formulaires</h1>
-                        <p className="text-muted-foreground">
-                            Importez un Word : le LLM propose le formulaire et son circuit, vous vérifiez puis publiez.
-                        </p>
+                        <h1 className="text-2xl font-semibold tracking-tight">Modèles</h1>
+                        <p className="text-muted-foreground">Importez un formulaire Word, puis lancez-le pour le faire remplir et signer.</p>
                     </div>
-                    <div>
-                        <input
-                            ref={input}
-                            type="file"
-                            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                            className="hidden"
-                            onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) upload(file);
-                                e.target.value = '';
-                            }}
-                        />
-                        <Button variant="brand" onClick={() => input.current?.click()} disabled={form.processing}>
-                            {form.processing ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}
-                            {form.processing ? 'Analyse en cours…' : 'Importer un Word'}
-                        </Button>
-                    </div>
+                    <input
+                        ref={input}
+                        type="file"
+                        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        className="hidden"
+                        onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) pickFile(file);
+                            e.target.value = '';
+                        }}
+                    />
+                    <Button variant="brand" size="lg" onClick={() => input.current?.click()} disabled={upload.processing}>
+                        {upload.processing ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}
+                        Importer un Word
+                    </Button>
                 </div>
 
-                {form.processing && (
-                    <p className="text-muted-foreground text-sm">
-                        Extraction du document et analyse par le LLM : cela peut prendre jusqu'à une minute.
-                    </p>
-                )}
-                <InputError message={form.errors.document} />
+                <InputError message={upload.errors.document} />
                 <FlashMessage />
 
-                <div className="grid gap-4 md:grid-cols-2">
-                    {templates.map((template) => (
-                        <Card key={template.id}>
-                            <CardHeader>
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0 space-y-1">
-                                        <CardTitle className="text-base">{template.name}</CardTitle>
-                                        {template.description && <CardDescription>{template.description}</CardDescription>}
-                                        <p className="text-muted-foreground text-xs">
-                                            {template.dossier_count === 0
-                                                ? 'Aucun dossier créé avec ce modèle'
-                                                : `${template.dossier_count} dossier(s) créé(s) avec ce modèle`}
-                                            {!template.listed && template.versions.some((v) => v.status !== 'draft') && ' · retiré du catalogue'}
-                                        </p>
-                                    </div>
-                                    <TemplateActions template={template} />
-                                </div>
-                            </CardHeader>
-                            <CardContent>
-                                <ul className="divide-y text-sm">
-                                    {template.versions.map((version) => (
-                                        <li key={version.id} className="flex items-center justify-between gap-3 py-2">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-medium">Version {version.number}</span>
-                                                {version.status === 'published' && <Badge>Publiée</Badge>}
-                                                {version.status === 'draft' && <Badge variant="secondary">Brouillon</Badge>}
-                                                {version.status === 'archived' && <Badge variant="outline">Ancienne</Badge>}
-                                                {version.status === 'draft' && version.blockers > 0 && (
-                                                    <span className="text-xs text-amber-700 dark:text-amber-400">
-                                                        {version.blockers} point(s) à vérifier
-                                                    </span>
-                                                )}
-                                                {version.published_at && (
-                                                    <span className="text-muted-foreground text-xs">{formatDateTime(version.published_at)}</span>
-                                                )}
-                                            </div>
-                                            <Button variant={version.status === 'draft' ? 'default' : 'outline'} size="sm" asChild>
-                                                <Link href={route('versions.edit', version.id)}>
-                                                    {version.status === 'draft' ? 'Vérifier' : 'Voir'}
-                                                </Link>
-                                            </Button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
+                {imports.map((item) => (
+                    <Link
+                        key={item.id}
+                        href={route('imports.show', item.id)}
+                        className={cn(
+                            'hover:bg-accent/50 block rounded-lg border p-4 transition-colors',
+                            item.status === 'failed' && 'border-red-300 dark:border-red-900',
+                        )}
+                    >
+                        <div className="flex items-center gap-3">
+                            {item.status === 'failed' ? (
+                                <AlertCircle className="size-5 shrink-0 text-red-600" />
+                            ) : (
+                                <LoaderCircle className="size-5 shrink-0 animate-spin" />
+                            )}
+                            <div className="min-w-0 flex-1">
+                                <p className="truncate font-medium">{item.name}</p>
+                                <p className={cn('truncate text-sm', item.status === 'failed' ? 'text-red-600' : 'text-muted-foreground')}>
+                                    {item.status === 'failed' ? "L'analyse a échoué : ouvrez pour la relancer." : (item.stage ?? 'Analyse en cours…')}
+                                </p>
+                            </div>
+                            {item.status !== 'failed' && <span className="font-semibold tabular-nums">{item.progress}%</span>}
+                        </div>
+                        {item.status !== 'failed' && (
+                            <div className="bg-brand-mist mt-3 h-1.5 overflow-hidden rounded-full dark:bg-white/10">
+                                <div
+                                    className="bg-brand-yellow h-full rounded-full transition-[width] duration-700"
+                                    style={{ width: `${item.progress}%` }}
+                                />
+                            </div>
+                        )}
+                    </Link>
+                ))}
 
-                {imports.length > 0 && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">Derniers imports</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <ul className="divide-y text-sm">
-                                {imports.map((item) => (
-                                    <li key={item.id} className="flex items-center justify-between gap-3 py-2">
-                                        <div className="min-w-0">
-                                            <p className="truncate font-medium">{item.name}</p>
-                                            {item.error && <p className="text-destructive truncate text-xs">{item.error}</p>}
-                                        </div>
-                                        <div className="flex shrink-0 items-center gap-3">
-                                            <span className="text-muted-foreground text-xs">{formatDateTime(item.created_at)}</span>
-                                            <Badge variant={item.status === 'failed' ? 'destructive' : 'secondary'}>
-                                                {importStatus[item.status]}
-                                            </Badge>
-                                            <Button variant="ghost" size="sm" asChild>
-                                                <Link href={route('imports.show', item.id)}>Détails</Link>
-                                            </Button>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        </CardContent>
-                    </Card>
+                {templates.length === 0 && imports.length === 0 ? (
+                    <div className="text-muted-foreground flex flex-col items-center gap-3 rounded-lg border border-dashed py-16 text-center">
+                        <FileText className="size-8" />
+                        <p>Aucun modèle pour le moment.</p>
+                        <p className="text-sm">Importez votre premier formulaire Word pour commencer.</p>
+                    </div>
+                ) : (
+                    <ul className="divide-y rounded-lg border">
+                        {templates.map((template) => (
+                            <TemplateItem key={template.id} template={template} onLaunch={() => setLaunching(template)} />
+                        ))}
+                    </ul>
                 )}
             </div>
+
+            {launching && <LaunchDialog template={launching} people={people} onClose={() => setLaunching(null)} />}
         </AppLayout>
     );
 }
 
-/** Delete when unused; otherwise retire from the catalog so signed dossiers keep their history. */
-function TemplateActions({ template }: { template: TemplateRow }) {
+function TemplateItem({ template, onLaunch }: { template: TemplateRow; onLaunch: () => void }) {
     const [confirm, setConfirm] = useState<'delete' | 'archive' | null>(null);
-    const [processing, setProcessing] = useState(false);
-    const options = { preserveScroll: true, onStart: () => setProcessing(true), onFinish: () => (setProcessing(false), setConfirm(null)) };
+    const ready = template.published_version_id !== null;
+    const status = ready ? 'Prêt' : template.restorable ? 'Retiré' : 'À finaliser';
+    const editVersion = template.draft_version_id ?? template.published_version_id;
+    const close = { preserveScroll: true, onFinish: () => setConfirm(null) };
 
     return (
-        <div className="flex shrink-0 gap-1">
-            {template.restorable && (
-                <Button variant="outline" size="sm" onClick={() => router.post(route('templates.restore', template.id), {}, options)}>
-                    <ArchiveRestore className="size-4" /> Remettre en service
-                </Button>
-            )}
-            {template.dossier_count > 0 ? (
-                template.listed && (
-                    <Button variant="ghost" size="sm" onClick={() => setConfirm('archive')}>
-                        <Archive className="size-4" /> Retirer
+        <li className="flex flex-wrap items-center gap-4 p-4">
+            <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                    <p className="truncate font-medium">{template.name}</p>
+                    <span
+                        className={cn(
+                            'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
+                            ready && 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
+                            status === 'À finaliser' && 'bg-brand-yellow text-brand-ink',
+                            status === 'Retiré' && 'bg-muted text-muted-foreground',
+                        )}
+                    >
+                        {status}
+                    </span>
+                </div>
+                <p className="text-muted-foreground text-sm">
+                    {template.dossier_count === 0 ? 'Jamais lancé' : `Lancé ${template.dossier_count} fois`}
+                    {ready && template.draft_version_id && ' · modification en cours'}
+                </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+                {ready && (
+                    <Button variant="brand" onClick={onLaunch}>
+                        <Play className="size-4" /> Lancer
                     </Button>
-                )
-            ) : (
-                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirm('delete')}>
-                    <Trash2 className="size-4" /> Supprimer
-                </Button>
-            )}
+                )}
+                {!ready && template.draft_version_id && (
+                    <Button variant="brand" asChild>
+                        <Link href={route('versions.edit', template.draft_version_id)}>
+                            <Pencil className="size-4" /> Finaliser
+                        </Link>
+                    </Button>
+                )}
+                {template.restorable && (
+                    <Button variant="outline" onClick={() => router.post(route('templates.restore', template.id), {}, { preserveScroll: true })}>
+                        <ArchiveRestore className="size-4" /> Remettre en service
+                    </Button>
+                )}
+
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label="Plus d'actions">
+                            <MoreHorizontal className="size-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        {ready && editVersion && (
+                            <DropdownMenuItem asChild>
+                                <Link href={route('versions.edit', editVersion)}>Voir / modifier</Link>
+                            </DropdownMenuItem>
+                        )}
+                        {template.dossier_count > 0 ? (
+                            template.listed && <DropdownMenuItem onSelect={() => setConfirm('archive')}>Retirer</DropdownMenuItem>
+                        ) : (
+                            <DropdownMenuItem className="text-destructive" onSelect={() => setConfirm('delete')}>
+                                Supprimer
+                            </DropdownMenuItem>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
 
             <ConfirmDialog
                 open={confirm === 'delete'}
                 onOpenChange={(open) => !open && setConfirm(null)}
                 title={`Supprimer « ${template.name} » ?`}
-                description={
-                    <>
-                        <p>Le modèle et toutes ses versions seront définitivement supprimés.</p>
-                        <p>Aucun dossier n'utilise ce modèle : rien d'autre n'est affecté.</p>
-                    </>
-                }
+                description={<p>Le modèle sera définitivement supprimé. Il n'a jamais été lancé : rien d'autre n'est affecté.</p>}
                 confirmLabel="Supprimer définitivement"
                 tone="danger"
-                processing={processing}
-                onConfirm={() => router.delete(route('templates.destroy', template.id), options)}
+                onConfirm={() => router.delete(route('templates.destroy', template.id), close)}
             />
             <ConfirmDialog
                 open={confirm === 'archive'}
                 onOpenChange={(open) => !open && setConfirm(null)}
-                title={`Retirer « ${template.name} » du catalogue ?`}
-                description={
-                    <>
-                        <p>Plus personne ne pourra créer de nouveau dossier avec ce modèle.</p>
-                        <p>
-                            Les {template.dossier_count} dossier(s) existant(s) et leurs signatures restent intacts. Vous pourrez remettre le modèle
-                            en service à tout moment.
-                        </p>
-                    </>
-                }
-                confirmLabel="Retirer du catalogue"
-                processing={processing}
-                onConfirm={() => router.post(route('templates.archive', template.id), {}, options)}
+                title={`Retirer « ${template.name} » ?`}
+                description={<p>Il ne pourra plus être lancé. Les processus déjà lancés et leurs signatures restent intacts.</p>}
+                confirmLabel="Retirer"
+                onConfirm={() => router.post(route('templates.archive', template.id), {}, close)}
             />
-        </div>
+        </li>
+    );
+}
+
+const NO_EMPLOYEE = 'none';
+
+/** One question: who fills in the form? Me, or one or more people who receive it by e-mail. */
+function LaunchDialog({ template, people, onClose }: { template: TemplateRow; people: Person[]; onClose: () => void }) {
+    const [who, setWho] = useState<'me' | 'others'>('me');
+    const [selected, setSelected] = useState<number[]>([]);
+    const [employee, setEmployee] = useState(NO_EMPLOYEE);
+    const [search, setSearch] = useState('');
+    const [processing, setProcessing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const filtered = useMemo(
+        () => people.filter((p) => `${p.name} ${p.email}`.toLowerCase().includes(search.trim().toLowerCase())),
+        [people, search],
+    );
+
+    const submit = () => {
+        const options = { onStart: () => setProcessing(true), onFinish: () => setProcessing(false), onSuccess: onClose };
+
+        if (who === 'me') {
+            // The circuit includes the employee's signature: we need to know who they are.
+            if (template.has_employee_step && employee === NO_EMPLOYEE) {
+                setError('Choisissez le salarié concerné.');
+                return;
+            }
+            router.post(route('dossiers.store', template.id), { employee_id: employee === NO_EMPLOYEE ? null : Number(employee) }, options);
+            return;
+        }
+        if (selected.length === 0) {
+            setError('Choisissez au moins une personne.');
+            return;
+        }
+        router.post(route('forms.distribute', template.id), { user_ids: selected }, options);
+    };
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Lancer « {template.name} »</DialogTitle>
+                    <DialogDescription>Qui remplit le formulaire ? Les signatures suivront automatiquement, dans l'ordre prévu.</DialogDescription>
+                </DialogHeader>
+
+                <div className="grid grid-cols-2 gap-3">
+                    {(
+                        [
+                            ['me', User, 'Moi', 'Je le remplis maintenant'],
+                            ['others', Users, 'Une autre personne', 'Elle le reçoit par e-mail'],
+                        ] as const
+                    ).map(([value, Icon, title, hint]) => (
+                        <button
+                            key={value}
+                            type="button"
+                            onClick={() => setWho(value)}
+                            className={cn(
+                                'flex flex-col items-start gap-1 rounded-lg border-2 p-3 text-left transition-colors',
+                                who === value ? 'border-brand-ink bg-brand-mist dark:border-brand-yellow dark:bg-white/5' : 'hover:bg-accent',
+                            )}
+                        >
+                            <Icon className="size-5" />
+                            <span className="font-medium">{title}</span>
+                            <span className="text-muted-foreground text-xs">{hint}</span>
+                        </button>
+                    ))}
+                </div>
+
+                {who === 'me' && template.has_employee_step && (
+                    <div className="grid gap-2">
+                        <Label>Pour quel salarié ?</Label>
+                        <Select
+                            value={employee === NO_EMPLOYEE ? undefined : employee}
+                            onValueChange={(v) => {
+                                setError(null);
+                                setEmployee(v);
+                            }}
+                        >
+                            <SelectTrigger>
+                                <SelectValue placeholder="Choisir le salarié" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {people.map((p) => (
+                                    <SelectItem key={p.id} value={String(p.id)}>
+                                        {p.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <p className="text-muted-foreground text-xs">Ce salarié recevra le lien pour signer.</p>
+                        <InputError message={error ?? undefined} />
+                    </div>
+                )}
+
+                {who === 'others' && (
+                    <div className="grid gap-2">
+                        <Input placeholder="Rechercher une personne…" value={search} onChange={(e) => setSearch(e.target.value)} />
+                        <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2">
+                            {filtered.map((p) => (
+                                <label key={p.id} className="hover:bg-accent flex cursor-pointer items-center gap-2 rounded p-1.5 text-sm">
+                                    <Checkbox
+                                        checked={selected.includes(p.id)}
+                                        onCheckedChange={(c) => {
+                                            setError(null);
+                                            setSelected((s) => (c === true ? [...s, p.id] : s.filter((id) => id !== p.id)));
+                                        }}
+                                    />
+                                    <span className="font-medium">{p.name}</span>
+                                    <span className="text-muted-foreground truncate">{p.email}</span>
+                                </label>
+                            ))}
+                            {filtered.length === 0 && <p className="text-muted-foreground p-2 text-sm">Personne ne correspond.</p>}
+                        </div>
+                        <InputError message={error ?? undefined} />
+                    </div>
+                )}
+
+                <DialogFooter className="gap-2">
+                    <Button variant="outline" onClick={onClose} disabled={processing}>
+                        Annuler
+                    </Button>
+                    <Button variant="brand" onClick={submit} disabled={processing}>
+                        {who === 'me' ? (
+                            <>
+                                <Pencil className="size-4" /> Remplir maintenant
+                            </>
+                        ) : (
+                            <>
+                                <Send className="size-4" /> Envoyer {selected.length > 0 && `(${selected.length})`}
+                            </>
+                        )}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }

@@ -12,16 +12,24 @@ final class RulesBuilder
 {
     /**
      * @param  array<string, mixed>  $schema
-     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $data  answers known so far (requester data, plus signer answers when validating a step)
+     * @param  string|null  $forStep  null for the requester, or the workflow step id of the signer
      * @return array<string, list<mixed>>
      */
-    public static function rules(array $schema, array $data): array
+    public static function rules(array $schema, array $data, ?string $forStep = null): array
     {
         $rules = [];
         $effective = [];
 
         foreach (FormSchema::fields($schema) as $field) {
             $id = $field['id'];
+
+            // The requester answers their own fields; a signer only the fields of their step.
+            if (($field['filled_by'] ?? null) !== $forStep) {
+                $effective[$id] = $data[$id] ?? null;
+
+                continue;
+            }
 
             // Hidden fields are excluded and treated as empty for later conditions.
             if (! Condition::evaluate($field['visible_if'] ?? null, $effective)) {

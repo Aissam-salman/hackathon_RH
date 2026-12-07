@@ -35,6 +35,11 @@ return [
         ],
     ],
 
+    // Word → PDF conversion service used to render form screenshots (empty to disable).
+    'gotenberg' => [
+        'url' => env('GOTENBERG_URL'),
+    ],
+
     'openrouter' => [
         'key' => env('OPENROUTER_API_KEY'),
         'model' => env('OPENROUTER_MODEL'),

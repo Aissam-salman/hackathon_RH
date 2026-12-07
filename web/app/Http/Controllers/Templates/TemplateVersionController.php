@@ -12,11 +12,13 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use LogicException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Review, correct and publish a template version (CDC 4.3, 4.4). */
 class TemplateVersionController extends Controller
@@ -44,11 +46,26 @@ class TemplateVersionController extends Controller
             'source' => $version->sourceDocument ? [
                 'name' => $version->sourceDocument->original_name,
                 'text' => $version->sourceDocument->extracted_html,
+                'pages' => collect(range(1, max(1, $version->sourceDocument->page_count)))
+                    ->take($version->sourceDocument->page_count)
+                    ->map(fn (int $n) => route('versions.page', [$version, $n]))
+                    ->values(),
             ] : null,
             'contacts' => Contact::orderBy('name')->get(['id', 'name', 'email', 'job_title']),
             'validators' => User::role(['admin', 'rh', 'validator'])->orderBy('name')->get(['id', 'name', 'email']),
             'has_draft' => $version->template->versions()->where('status', TemplateVersionStatus::Draft)->value('id'),
         ]);
+    }
+
+    /** Screenshot of a page of the Word document behind this version. */
+    public function page(TemplateVersion $version, int $page): StreamedResponse
+    {
+        Gate::authorize('manage-templates');
+
+        $document = $version->sourceDocument;
+        abort_unless($document && $page >= 1 && $page <= $document->page_count, 404);
+
+        return Storage::disk($document->disk)->response($document->pagePath($page), headers: ['Content-Type' => 'image/png', 'Cache-Control' => 'private, max-age=3600']);
     }
 
     public function update(Request $request, TemplateVersion $version): RedirectResponse

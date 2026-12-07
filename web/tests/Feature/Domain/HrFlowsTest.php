@@ -69,8 +69,10 @@ class HrFlowsTest extends TestCase
     public function test_hr_sees_employees_and_can_fill_a_form_for_one_of_them(): void
     {
         $this->actingAs($this->hr)
-            ->get(route('forms.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('can_act_for_others', true)->has('employees', 4));
+            ->get(route('templates.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('people', fn ($people) => collect($people)->pluck('email')->contains('paul.martin@hackrh.local'))
+                ->where('templates', fn ($templates) => collect($templates)->firstWhere('name', 'Rh9 - Demande de formation')['has_employee_step'] === true));
 
         $this->post(route('dossiers.store', $this->rh1), ['employee_id' => $this->paul->id])->assertRedirect();
         $dossier = Dossier::latest('created_at')->first();

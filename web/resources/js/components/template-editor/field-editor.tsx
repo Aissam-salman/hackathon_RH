@@ -5,10 +5,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import type { ChoiceOption, Condition, ConditionOperator, Field, FieldType, RequiredState, TableColumn } from '@/types/form-dsl';
+import type { ChoiceOption, Condition, ConditionOperator, Field, FieldType, RequiredState, TableColumn, WorkflowStep } from '@/types/form-dsl';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { CertaintyBadge, SourceQuote } from './certainty-badge';
 import { Segmented } from './segmented';
 
 const TYPES: { value: FieldType; label: string }[] = [
@@ -24,10 +23,11 @@ const TYPES: { value: FieldType; label: string }[] = [
     { value: 'file', label: 'Pièce jointe' },
 ];
 
-const REQUIRED: { value: RequiredState; label: string; tone?: 'warning' }[] = [
+const REQUESTER = 'requester';
+
+const REQUIRED: { value: RequiredState; label: string }[] = [
     { value: 'required', label: 'Obligatoire' },
     { value: 'optional', label: 'Facultatif' },
-    { value: 'unknown', label: 'À décider', tone: 'warning' },
 ];
 
 const OPERATORS: { value: ConditionOperator; label: string }[] = [
@@ -56,9 +56,11 @@ interface FieldEditorProps {
     isFirst: boolean;
     isLast: boolean;
     hasIssue: boolean;
+    /** Steps of the signing circuit: a field can be answered by one of them when signing. */
+    steps?: WorkflowStep[];
 }
 
-export function FieldEditor({ field, previousFields, onChange, onRemove, onMove, isFirst, isLast, hasIssue }: FieldEditorProps) {
+export function FieldEditor({ field, previousFields, onChange, onRemove, onMove, isFirst, isLast, hasIssue, steps = [] }: FieldEditorProps) {
     const [open, setOpen] = useState(hasIssue);
     const set = (patch: Partial<Field>) => onChange({ ...field, ...patch });
 
@@ -72,8 +74,6 @@ export function FieldEditor({ field, previousFields, onChange, onRemove, onMove,
                     {field.required === 'required' && <span className="text-destructive">*</span>}
                     {field.visible_if && <span className="text-muted-foreground shrink-0 text-xs">· conditionnel</span>}
                 </button>
-                <CertaintyBadge certainty={field.certainty} />
-                {hasIssue && <span className="size-2 shrink-0 rounded-full bg-amber-500" title="À confirmer" />}
                 <Button
                     type="button"
                     variant="ghost"
@@ -103,33 +103,35 @@ export function FieldEditor({ field, previousFields, onChange, onRemove, onMove,
 
             {open && (
                 <div className="grid gap-4 border-t p-3">
-                    <SourceQuote source={field.source} />
-
-                    <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
-                        <div className="grid gap-1.5">
-                            <Label>Libellé</Label>
-                            <Input value={field.label} onChange={(e) => set({ label: e.target.value })} />
-                        </div>
-                        <div className="grid gap-1.5">
-                            <Label>Type</Label>
-                            <Select value={field.type} onValueChange={(type) => set({ type: type as FieldType })}>
-                                <SelectTrigger>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {TYPES.map((t) => (
-                                        <SelectItem key={t.value} value={t.value}>
-                                            {t.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                    <div className="grid gap-1.5">
+                        <Label>Question</Label>
+                        <Input value={field.label} onChange={(e) => set({ label: e.target.value })} />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
                         <Label className="w-28">Réponse</Label>
-                        <Segmented value={field.required} options={REQUIRED} onChange={(required) => set({ required })} />
+                        <Segmented
+                            value={field.required === 'required' ? 'required' : 'optional'}
+                            options={REQUIRED}
+                            onChange={(required) => set({ required })}
+                        />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Label className="w-28">Rempli par</Label>
+                        <Select value={field.filled_by ?? REQUESTER} onValueChange={(v) => set({ filled_by: v === REQUESTER ? null : v })}>
+                            <SelectTrigger className="w-72">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={REQUESTER}>La personne qui remplit le formulaire</SelectItem>
+                                {steps.map((step) => (
+                                    <SelectItem key={step.id} value={step.id}>
+                                        {step.role_label}, au moment de signer
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
 
                     {field.type === 'choice' && (
@@ -137,13 +139,12 @@ export function FieldEditor({ field, previousFields, onChange, onRemove, onMove,
                             <div className="flex flex-wrap items-center gap-3">
                                 <Label className="w-28">Nombre de choix</Label>
                                 <Segmented
-                                    value={field.multiple === true ? 'multiple' : field.multiple === false ? 'single' : 'unknown'}
+                                    value={field.multiple === true ? 'multiple' : 'single'}
                                     options={[
                                         { value: 'single', label: 'Un seul' },
                                         { value: 'multiple', label: 'Plusieurs' },
-                                        { value: 'unknown', label: 'À décider', tone: 'warning' },
                                     ]}
-                                    onChange={(v) => set({ multiple: v === 'unknown' ? null : v === 'multiple' })}
+                                    onChange={(v) => set({ multiple: v === 'multiple' })}
                                 />
                             </div>
                             <OptionsEditor options={field.options ?? []} onChange={(options) => set({ options })} />
@@ -162,13 +163,6 @@ export function FieldEditor({ field, previousFields, onChange, onRemove, onMove,
                         previousFields={previousFields}
                         onChange={(visible_if) => set({ visible_if })}
                     />
-
-                    {field.certainty === 'uncertain' && (
-                        <label className="flex items-center gap-2 rounded-md bg-amber-50 p-2 text-sm dark:bg-amber-950/40">
-                            <Checkbox checked={field.confirmed === true} onCheckedChange={(c) => set({ confirmed: c === true })} />
-                            J'ai vérifié ce champ dans le document Word.
-                        </label>
-                    )}
                 </div>
             )}
         </div>
@@ -224,18 +218,7 @@ function TableEditor({ field, onChange }: { field: Field; onChange: (patch: Part
                             value={column.label}
                             onChange={(e) => setColumn(index, { label: e.target.value, id: column.id || slug(e.target.value) })}
                         />
-                        <Select value={column.type} onValueChange={(type) => setColumn(index, { type: type as TableColumn['type'] })}>
-                            <SelectTrigger className="w-40">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {TYPES.filter((t) => t.value !== 'table' && t.value !== 'file').map((t) => (
-                                    <SelectItem key={t.value} value={t.value}>
-                                        {t.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <TypeBadge type={column.type} />
                         <Button
                             type="button"
                             variant="ghost"
@@ -373,5 +356,14 @@ function ConditionEditor({
                 </div>
             )}
         </div>
+    );
+}
+
+/** The field type is decided by the analysis (from the form's screenshot) and is not editable. */
+function TypeBadge({ type }: { type: FieldType }) {
+    return (
+        <span className="bg-brand-mist text-brand-ink shrink-0 rounded px-2 py-0.5 text-[11px] font-medium dark:bg-white/10 dark:text-white">
+            {TYPES.find((t) => t.value === type)?.label ?? type}
+        </span>
     );
 }

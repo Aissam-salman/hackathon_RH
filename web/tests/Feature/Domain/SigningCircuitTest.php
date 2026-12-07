@@ -191,7 +191,9 @@ class SigningCircuitTest extends TestCase
 
         foreach (['requester@hackrh.local', 'directeur@hackrh.local', 'drh@hackrh.local', 'daf@hackrh.local'] as $i => $email) {
             $this->assertInstanceOf(PendingSignature::class, $dossier->fresh()->state);
-            $this->post($this->linkFor($email), ['decision' => 'sign'])->assertRedirect(route('sign.done'));
+            // The DAF answers "Prévu au budget" with their signature (signer field of the RH1 template).
+            $answers = $email === 'daf@hackrh.local' ? ['answers' => ['budgeted' => true]] : [];
+            $this->post($this->linkFor($email), ['decision' => 'sign', ...$answers])->assertRedirect(route('sign.done'));
 
             $next = ['directeur@hackrh.local', 'drh@hackrh.local', 'daf@hackrh.local'][$i] ?? null;
             if ($next) {
@@ -294,5 +296,36 @@ class SigningCircuitTest extends TestCase
         $this->assertNull($step->last_sent_at);
         $this->assertSame(0, SignToken::whereNull('revoked_at')->count());
         $this->assertSame(StepStatus::Waiting, $dossier->steps[1]->status);
+    }
+
+    public function test_the_daf_must_answer_budget_question_to_sign(): void
+    {
+        $dossier = $this->approvedDossier();
+        foreach (['requester@hackrh.local', 'directeur@hackrh.local', 'drh@hackrh.local'] as $email) {
+            $this->post($this->linkFor($email), ['decision' => 'sign']);
+        }
+        $link = $this->linkFor('daf@hackrh.local');
+
+        $this->get($link)->assertInertia(fn ($page) => $page->has('fields', 1)->where('fields.0.id', 'budgeted'));
+
+        // Missing answer: refused, and the link stays usable to try again.
+        $this->post($link, ['decision' => 'sign'])->assertSessionHasErrors('budgeted');
+        $this->assertSame(StepStatus::Invited, $dossier->steps()->where('role_label', 'DAF')->first()->status);
+
+        $this->post($link, ['decision' => 'sign', 'answers' => ['budgeted' => false]])->assertRedirect(route('sign.done'));
+
+        $daf = $dossier->steps()->where('role_label', 'DAF')->first();
+        $this->assertSame(StepStatus::Signed, $daf->status);
+        $this->assertSame(['budgeted' => false], $daf->decision_data);
+        $this->assertSame(['budgeted' => false], $dossier->auditEvents()->where('event', 'step.signed')->get()->last()->payload['answers']);
+        $this->assertInstanceOf(Completed::class, $dossier->fresh()->state);
+    }
+
+    public function test_other_signers_have_no_question_and_the_requester_cannot_answer_for_the_daf(): void
+    {
+        $dossier = $this->approvedDossier();
+
+        $this->get($this->linkFor('requester@hackrh.local'))->assertInertia(fn ($page) => $page->has('fields', 0));
+        $this->assertArrayNotHasKey('budgeted', $dossier->latestSnapshot->content['data']);
     }
 }

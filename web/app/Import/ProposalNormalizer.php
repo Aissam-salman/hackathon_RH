@@ -48,9 +48,27 @@ final class ProposalNormalizer
 
         $steps = [];
         $stepIds = [];
+        $stepIdMap = [];
         foreach ($form['steps'] ?? [] as $step) {
-            $steps[] = $this->step($step, $stepIds, $sourceText);
+            $normalized = $this->step($step, $stepIds, $sourceText);
+            $stepIdMap[$step['id'] ?? $normalized['id']] = $normalized['id'];
+            $steps[] = $normalized;
         }
+
+        // Fields answered by a signer point to the (renamed) step id; unknown steps fall back to the requester.
+        foreach ($sections as &$section) {
+            foreach ($section['fields'] as &$field) {
+                $raw = $field['filled_by'] ?? null;
+                unset($field['filled_by']);
+                if ($raw !== null && isset($stepIdMap[$raw])) {
+                    $field['filled_by'] = $stepIdMap[$raw];
+                } elseif ($raw !== null) {
+                    $this->notes[] = "« {$field['label']} » : l'étape qui doit le remplir est introuvable, il sera rempli par le demandeur.";
+                }
+            }
+            unset($field);
+        }
+        unset($section);
 
         return [
             'schema' => ['version' => 1, 'title' => trim($form['title'] ?? '') ?: 'Formulaire importé', 'sections' => $sections],
@@ -70,14 +88,19 @@ final class ProposalNormalizer
         $type = in_array($field['type'] ?? null, FormSchema::FIELD_TYPES, true) ? $field['type'] : 'text';
         $label = trim($field['label'] ?? '') ?: 'Champ sans libellé';
 
+        // The model decides required/optional itself (fields are not reviewed one by one).
+        $required = $field['required'] ?? false;
+        $required = match (true) {
+            is_bool($required) => $required ? 'required' : 'optional',
+            in_array($required, ['required', 'optional'], true) => $required,
+            default => 'optional',
+        };
+
         $out = [
             'id' => $this->uniqueId($field['id'] ?? $label, $usedIds, 'field'),
-            'label' => $label,
+            'label' => rtrim($label, " :\u{00A0}"),
             'type' => $type,
-            'required' => in_array($field['required'] ?? null, FormSchema::REQUIRED_STATES, true) ? $field['required'] : 'unknown',
-            'certainty' => in_array($field['certainty'] ?? null, FormSchema::CERTAINTIES, true) ? $field['certainty'] : 'uncertain',
-            'confirmed' => false,
-            'source' => $field['source'] ?? null,
+            'required' => $required,
         ];
 
         if (! empty($field['help'])) {
@@ -92,7 +115,7 @@ final class ProposalNormalizer
                 $this->notes[] = "Options de « {$label} » reprises des cases du document : ".implode(', ', array_column($recovered, 'label')).'.';
             }
             $out['options'] = $this->options($options);
-            $out['multiple'] = is_bool($field['multiple'] ?? null) ? $field['multiple'] : null;
+            $out['multiple'] = ($field['multiple'] ?? false) === true;
         }
 
         if ($type === 'table') {
@@ -120,6 +143,10 @@ final class ProposalNormalizer
 
         if ($condition = $this->condition($field['visible_if'] ?? null, $declared, $label)) {
             $out['visible_if'] = $condition;
+        }
+
+        if (is_string($field['filled_by'] ?? null) && $field['filled_by'] !== '') {
+            $out['filled_by'] = $field['filled_by']; // raw step id, remapped once steps are normalized
         }
 
         return $out;
@@ -267,7 +294,8 @@ final class ProposalNormalizer
         $values = [];
 
         return array_values(array_map(function (array $option) use (&$values) {
-            $label = trim($option['label'] ?? $option['value'] ?? '') ?: 'Option';
+            // "CDD – Durée :" → "CDD": the follow-up question becomes its own conditional field.
+            $label = trim(preg_replace('/\s*[–-]\s*[^:]*:\s*$|\s*:\s*$/u', '', trim($option['label'] ?? $option['value'] ?? ''))) ?: 'Option';
 
             return ['value' => $this->uniqueId($option['value'] ?? $label, $values, 'option'), 'label' => $label];
         }, $options));

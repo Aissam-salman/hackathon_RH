@@ -2,7 +2,7 @@ import { FlashMessage } from '@/components/flash-message';
 import { FormRenderer } from '@/components/form-renderer/form-renderer';
 import { FieldEditor } from '@/components/template-editor/field-editor';
 import { StepEditor } from '@/components/template-editor/step-editor';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,14 +10,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
-import { publicationBlockers, schemaFields } from '@/lib/form-dsl';
+import { publicationBlockers, requesterSchema, schemaFields } from '@/lib/form-dsl';
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 import type { Contact } from '@/types/dossier';
 import type { Field, FormSchema, FormValues, Workflow, WorkflowStep } from '@/types/form-dsl';
 import type { RequestPayload } from '@inertiajs/core';
 import { Head, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle2, CopyPlus, Plus, Rocket, Save, Sparkles } from 'lucide-react';
+import { CopyPlus, Plus, Rocket, Save, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 interface EditProps {
@@ -34,13 +34,13 @@ interface EditProps {
         published_at: string | null;
     };
     blockers: string[];
-    source: { name: string; text: string | null } | null;
+    source: { name: string; text: string | null; pages: string[] } | null;
     contacts: Contact[];
     validators: { id: number; name: string; email: string }[];
     has_draft: number | null;
 }
 
-type Tab = 'fields' | 'workflow' | 'preview' | 'source';
+type Tab = 'preview' | 'fields' | 'workflow';
 type EditorForm = { schema: FormSchema; workflow: Workflow; validator_id: number | null };
 
 const move = <T,>(items: T[], index: number, direction: -1 | 1): T[] => {
@@ -58,23 +58,10 @@ export default function TemplateEdit({ template, version, source, contacts, vali
     const [processing, setProcessing] = useState(false);
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const { schema, workflow } = data;
-    const [tab, setTab] = useState<Tab>('fields');
+    const [tab, setTab] = useState<Tab>('preview');
     const [previewValues, setPreviewValues] = useState<FormValues>({});
 
     const blockers = useMemo(() => publicationBlockers(schema, workflow), [schema, workflow]);
-    const fieldIssues = useMemo(() => {
-        const ids = new Set<string>();
-        for (const f of schemaFields(schema)) {
-            if (
-                f.required === 'unknown' ||
-                (f.type === 'choice' && typeof f.multiple !== 'boolean') ||
-                (f.certainty === 'uncertain' && !f.confirmed)
-            ) {
-                ids.add(f.id);
-            }
-        }
-        return ids;
-    }, [schema]);
     const stepIssues = workflow.steps.filter((s) => !s.confirmed || s.kind === null || (s.signer_source === 'preset' && !s.signer?.email)).length;
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -95,7 +82,15 @@ export default function TemplateEdit({ template, version, source, contacts, vali
             onSuccess,
         });
 
-    const publish = () => save(() => router.post(route('versions.publish', version.id)));
+    // Nothing to read up front: if something is missing, Publish opens the tab where it is highlighted.
+    const publish = () => {
+        if (blockers.length > 0) {
+            setTab(stepIssues > 0 ? 'workflow' : 'fields');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        save(() => router.post(route('versions.publish', version.id)));
+    };
 
     const newFieldId = () => {
         const ids = new Set(schemaFields(schema).map((f) => f.id));
@@ -109,7 +104,7 @@ export default function TemplateEdit({ template, version, source, contacts, vali
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`${template.name} — revue`} />
-            <div className="mx-auto w-full max-w-6xl space-y-6 p-4">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex items-center gap-2">
@@ -138,7 +133,7 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                                 <Button variant="outline" onClick={() => save()} disabled={processing}>
                                     <Save className="size-4" /> Enregistrer
                                 </Button>
-                                <Button variant="brand" onClick={publish} disabled={processing || blockers.length > 0}>
+                                <Button variant="brand" onClick={publish} disabled={processing}>
                                     <Rocket className="size-4" /> Publier
                                 </Button>
                             </>
@@ -154,34 +149,9 @@ export default function TemplateEdit({ template, version, source, contacts, vali
 
                 {!isDraft && (
                     <Alert>
-                        <AlertDescription>
-                            Cette version est figée : les dossiers créés avec elle ne changeront jamais. Pour modifier le modèle, créez une nouvelle
-                            version ; elle restera un brouillon tant qu'elle n'est pas publiée.
-                        </AlertDescription>
+                        <AlertDescription>Formulaire publié. Pour le modifier, créez une nouvelle version.</AlertDescription>
                     </Alert>
                 )}
-
-                {isDraft &&
-                    (blockers.length > 0 ? (
-                        <Alert className="border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40">
-                            <AlertTriangle className="size-4" />
-                            <AlertTitle>Encore {blockers.length} point(s) à vérifier avant de publier</AlertTitle>
-                            <AlertDescription>
-                                <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-4">
-                                    {blockers.map((b, i) => (
-                                        <li key={i}>{b}</li>
-                                    ))}
-                                </ul>
-                            </AlertDescription>
-                        </Alert>
-                    ) : (
-                        <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40">
-                            <CheckCircle2 className="size-4" />
-                            <AlertDescription>
-                                Tout est vérifié : vous pouvez publier le formulaire. Il sera alors proposé dans « Nouveau dossier ».
-                            </AlertDescription>
-                        </Alert>
-                    ))}
 
                 {errors.publish && (
                     <Alert variant="destructive">
@@ -189,30 +159,12 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                     </Alert>
                 )}
 
-                {version.notes.length > 0 && isDraft && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-base">
-                                <Sparkles className="size-4" /> Remarques de l'IA
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <ul className="text-muted-foreground list-disc space-y-1 pl-4 text-sm">
-                                {version.notes.map((note, i) => (
-                                    <li key={i}>{note}</li>
-                                ))}
-                            </ul>
-                        </CardContent>
-                    </Card>
-                )}
-
                 <div className="flex gap-1 border-b">
                     {(
                         [
-                            ['fields', `Champs${fieldIssues.size ? ` (${fieldIssues.size})` : ''}`],
-                            ['workflow', `Signatures${stepIssues ? ` (${stepIssues})` : ''}`],
                             ['preview', 'Aperçu'],
-                            ['source', 'Document Word'],
+                            ['fields', 'Champs'],
+                            ['workflow', `Signatures${stepIssues ? ` (${stepIssues} à vérifier)` : ''}`],
                         ] as [Tab, string][]
                     ).map(([key, label]) => (
                         <button
@@ -230,87 +182,101 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                 </div>
 
                 {tab === 'fields' && (
-                    <fieldset disabled={!isDraft} className="space-y-6">
-                        {schema.sections.map((section, sectionIndex) => (
-                            <Card key={section.id}>
-                                <CardHeader>
-                                    <Input
-                                        value={section.title}
-                                        onChange={(e) =>
-                                            setSchema({
-                                                ...schema,
-                                                sections: schema.sections.map((s, i) => (i === sectionIndex ? { ...s, title: e.target.value } : s)),
-                                            })
-                                        }
-                                        className="h-9 font-semibold"
-                                    />
-                                </CardHeader>
-                                <CardContent className="space-y-2">
-                                    {section.fields.map((field, fieldIndex) => {
-                                        const before = previous;
-                                        previous = [...previous, field];
-                                        return (
-                                            <FieldEditor
-                                                key={field.id}
-                                                field={field}
-                                                previousFields={before}
-                                                hasIssue={fieldIssues.has(field.id)}
-                                                isFirst={fieldIndex === 0}
-                                                isLast={fieldIndex === section.fields.length - 1}
-                                                onChange={(next) =>
-                                                    setSectionFields(
-                                                        sectionIndex,
-                                                        section.fields.map((f, i) => (i === fieldIndex ? next : f)),
-                                                    )
-                                                }
-                                                onRemove={() =>
-                                                    setSectionFields(
-                                                        sectionIndex,
-                                                        section.fields.filter((_, i) => i !== fieldIndex),
-                                                    )
-                                                }
-                                                onMove={(d) => setSectionFields(sectionIndex, move(section.fields, fieldIndex, d))}
-                                            />
-                                        );
-                                    })}
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                            setSectionFields(sectionIndex, [
-                                                ...section.fields,
-                                                {
-                                                    id: newFieldId(),
-                                                    label: 'Nouveau champ',
-                                                    type: 'text',
-                                                    required: 'optional',
-                                                    certainty: 'explicit',
-                                                },
-                                            ])
-                                        }
-                                    >
-                                        <Plus className="size-4" /> Ajouter un champ
-                                    </Button>
-                                </CardContent>
-                            </Card>
-                        ))}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() =>
-                                setSchema({
-                                    ...schema,
-                                    sections: [
-                                        ...schema.sections,
-                                        { id: `section_${schema.sections.length + 1}`, title: 'Nouvelle section', fields: [] },
-                                    ],
-                                })
-                            }
-                        >
-                            <Plus className="size-4" /> Ajouter une section
-                        </Button>
-                    </fieldset>
+                    <div className="max-w-3xl">
+                        <fieldset disabled={!isDraft} className="min-w-0 space-y-6">
+                            {schema.sections.map((section, sectionIndex) => (
+                                <Card key={section.id}>
+                                    <CardHeader>
+                                        <Input
+                                            value={section.title}
+                                            onChange={(e) =>
+                                                setSchema({
+                                                    ...schema,
+                                                    sections: schema.sections.map((s, i) =>
+                                                        i === sectionIndex ? { ...s, title: e.target.value } : s,
+                                                    ),
+                                                })
+                                            }
+                                            className="h-9 font-semibold"
+                                        />
+                                    </CardHeader>
+                                    <CardContent className="space-y-2">
+                                        {section.fields.map((field, fieldIndex) => {
+                                            const before = previous;
+                                            previous = [...previous, field];
+                                            return (
+                                                <FieldEditor
+                                                    key={field.id}
+                                                    steps={workflow.steps}
+                                                    field={field}
+                                                    previousFields={before}
+                                                    hasIssue={false}
+                                                    isFirst={fieldIndex === 0}
+                                                    isLast={fieldIndex === section.fields.length - 1}
+                                                    onChange={(next) =>
+                                                        setSectionFields(
+                                                            sectionIndex,
+                                                            section.fields.map((f, i) => (i === fieldIndex ? next : f)),
+                                                        )
+                                                    }
+                                                    onRemove={() =>
+                                                        setSectionFields(
+                                                            sectionIndex,
+                                                            section.fields.filter((_, i) => i !== fieldIndex),
+                                                        )
+                                                    }
+                                                    onMove={(d) => setSectionFields(sectionIndex, move(section.fields, fieldIndex, d))}
+                                                />
+                                            );
+                                        })}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setSectionFields(sectionIndex, [
+                                                    ...section.fields,
+                                                    {
+                                                        id: newFieldId(),
+                                                        label: 'Nouveau champ',
+                                                        type: 'text',
+                                                        required: 'optional',
+                                                        certainty: 'explicit',
+                                                    },
+                                                ])
+                                            }
+                                        >
+                                            <Plus className="size-4" /> Ajouter un champ
+                                        </Button>
+                                    </CardContent>
+                                </Card>
+                            ))}
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() =>
+                                    setSchema({
+                                        ...schema,
+                                        sections: [
+                                            ...schema.sections,
+                                            { id: `section_${schema.sections.length + 1}`, title: 'Nouvelle section', fields: [] },
+                                        ],
+                                    })
+                                }
+                            >
+                                <Plus className="size-4" /> Ajouter une section
+                            </Button>
+                        </fieldset>
+                    </div>
+                )}
+
+                {tab === 'preview' && (
+                    <PreviewTab
+                        schema={schema}
+                        values={previewValues}
+                        onChange={(id, value) => setPreviewValues((v) => ({ ...v, [id]: value }))}
+                        source={source}
+                    />
                 )}
 
                 {tab === 'workflow' && (
@@ -377,29 +343,54 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                         </Button>
                     </fieldset>
                 )}
-
-                {tab === 'preview' && (
-                    <div className="space-y-3">
-                        <p className="text-muted-foreground text-sm">Essayez le formulaire comme le ferait un salarié. Rien n'est enregistré.</p>
-                        <FormRenderer
-                            schema={schema}
-                            values={previewValues}
-                            onChange={(id, value) => setPreviewValues((v) => ({ ...v, [id]: value }))}
-                        />
-                    </div>
-                )}
-
-                {tab === 'source' && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">{source?.name ?? 'Aucun document source'}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <pre className="max-h-[70vh] overflow-auto text-xs leading-relaxed whitespace-pre-wrap">{source?.text ?? '—'}</pre>
-                        </CardContent>
-                    </Card>
-                )}
             </div>
         </AppLayout>
+    );
+}
+
+/** The generated form, next to the original Word document, to compare at a glance. */
+function PreviewTab({
+    schema,
+    values,
+    onChange,
+    source,
+}: {
+    schema: FormSchema;
+    values: FormValues;
+    onChange: (id: string, value: unknown) => void;
+    source: EditProps['source'];
+}) {
+    return (
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+            <section className="min-w-0 space-y-2">
+                <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="text-sm font-semibold">Formulaire en ligne</h2>
+                    <span className="text-muted-foreground text-xs">Essayez-le : rien n'est enregistré.</span>
+                </div>
+                <div className="bg-muted/40 max-h-[calc(100vh-14rem)] overflow-y-auto rounded-lg border p-3">
+                    <FormRenderer schema={requesterSchema(schema)} values={values} onChange={onChange} />
+                </div>
+            </section>
+
+            <section className="min-w-0 space-y-2">
+                <h2 className="text-sm font-semibold">Document Word d'origine</h2>
+                <div className="bg-muted/40 max-h-[calc(100vh-14rem)] overflow-y-auto rounded-lg border p-3">
+                    {source?.pages.length ? (
+                        <div className="space-y-3">
+                            {source.pages.map((url, i) => (
+                                <img
+                                    key={url}
+                                    src={url}
+                                    alt={`${source.name} — page ${i + 1}`}
+                                    className="w-full rounded border bg-white shadow-sm"
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        <pre className="text-xs leading-relaxed whitespace-pre-wrap">{source?.text ?? 'Aucun document Word associé.'}</pre>
+                    )}
+                </div>
+            </section>
+        </div>
     );
 }

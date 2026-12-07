@@ -105,7 +105,13 @@ export default function DossierShow({ dossier, schema, workflow, attachments, st
 
                     {can.review && <ReviewPanel dossierId={dossier.id} workflow={workflow} contacts={contacts} />}
 
-                    <FormRenderer schema={schema} values={dossier.data} attachments={attachments} readOnly />
+                    <FormRenderer
+                        schema={schema}
+                        values={{ ...dossier.data, ...Object.assign({}, ...steps.map((s) => s.decision_data ?? {})) }}
+                        signerRoles={Object.fromEntries(workflow.steps.map((s) => [s.id, s.role_label]))}
+                        attachments={attachments}
+                        readOnly
+                    />
                 </div>
 
                 <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">

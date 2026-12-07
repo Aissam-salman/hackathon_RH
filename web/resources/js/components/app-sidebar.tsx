@@ -2,7 +2,7 @@ import { NavMain, type NavSection } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { Link, usePage } from '@inertiajs/react';
-import { ClipboardCheck, FolderOpen, LayoutDashboard, LibraryBig } from 'lucide-react';
+import { FolderOpen, LayoutDashboard, LibraryBig } from 'lucide-react';
 import AppLogo from './app-logo';
 
 interface NavProps {
@@ -18,23 +18,22 @@ export function AppSidebar() {
     const { nav } = usePage<NavProps>().props;
     const counts = nav?.counts ?? { reviews: 0, drafts: 0, templates: 0 };
 
+    // HR runs processes from templates; everyone else only follows their own dossiers.
+    const isHr = nav?.templates ?? false;
     const sections: NavSection[] = [
         {
-            items: [
-                { title: 'Tableau de bord', url: '/dashboard', icon: LayoutDashboard },
-                // Creating a dossier starts from this page ("Nouveau dossier"), so there is a single entry.
-                { title: 'Dossiers', url: '/dossiers', icon: FolderOpen, badge: counts.drafts },
-            ],
+            items: isHr
+                ? [
+                      { title: 'Tableau de bord', url: '/dashboard', icon: LayoutDashboard },
+                      { title: 'Processus en cours', url: '/dossiers', icon: FolderOpen, badge: counts.reviews },
+                      { title: 'Modèles', url: '/templates', icon: LibraryBig, badge: counts.templates },
+                  ]
+                : [
+                      { title: 'Tableau de bord', url: '/dashboard', icon: LayoutDashboard },
+                      { title: 'Dossiers', url: '/dossiers', icon: FolderOpen, badge: counts.drafts + counts.reviews },
+                  ],
         },
     ];
-
-    if (nav?.reviews) {
-        sections.push({ label: 'Validation', items: [{ title: 'À valider', url: '/reviews', icon: ClipboardCheck, badge: counts.reviews }] });
-    }
-
-    if (nav?.templates) {
-        sections.push({ label: 'Administration', items: [{ title: 'Modèles', url: '/templates', icon: LibraryBig, badge: counts.templates }] });
-    }
 
     return (
         <Sidebar collapsible="icon" variant="inset">

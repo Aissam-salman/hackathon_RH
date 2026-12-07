@@ -5,7 +5,6 @@ use App\Http\Controllers\Dossiers\AttachmentController;
 use App\Http\Controllers\Dossiers\DistributionController;
 use App\Http\Controllers\Dossiers\DossierActionController;
 use App\Http\Controllers\Dossiers\DossierController;
-use App\Http\Controllers\Dossiers\FormCatalogController;
 use App\Http\Controllers\Dossiers\ReviewController;
 use App\Http\Controllers\Signing\SignController;
 use App\Http\Controllers\Templates\TemplateController;
@@ -19,7 +18,8 @@ Route::redirect('/', '/dashboard')->name('home');
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
-    Route::get('forms', FormCatalogController::class)->name('forms.index');
+    // Processes are launched from the template list.
+    Route::redirect('forms', '/templates')->name('forms.index');
     Route::post('forms/{template}/dossiers', [DossierController::class, 'store'])->name('dossiers.store');
     Route::post('forms/{template}/distribute', [DistributionController::class, 'store'])->name('forms.distribute');
 
@@ -32,7 +32,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('dossiers/{dossier}/cancel', [DossierActionController::class, 'cancel'])->name('dossiers.cancel');
     Route::post('steps/{step}/resend', [DossierActionController::class, 'resend'])->name('steps.resend');
 
-    Route::get('reviews', [ReviewController::class, 'index'])->name('reviews.index');
+    // Validation now lives in the process list ("À valider" filter).
+    Route::redirect('reviews', '/dossiers?filtre=a-valider')->name('reviews.index');
     Route::post('dossiers/{dossier}/review', [ReviewController::class, 'store'])->name('reviews.store');
 
     Route::get('templates', [TemplateController::class, 'index'])->name('templates.index');
@@ -43,6 +44,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('imports/{document}', [TemplateController::class, 'showImport'])->name('imports.show');
     Route::post('imports/{document}/reanalyze', [TemplateController::class, 'reanalyze'])->name('imports.reanalyze');
     Route::get('versions/{version}/edit', [TemplateVersionController::class, 'edit'])->name('versions.edit');
+    Route::get('versions/{version}/pages/{page}', [TemplateVersionController::class, 'page'])->whereNumber('page')->name('versions.page');
     Route::put('versions/{version}', [TemplateVersionController::class, 'update'])->name('versions.update');
     Route::post('versions/{version}/publish', [TemplateVersionController::class, 'publish'])->name('versions.publish');
     Route::post('versions/{version}/duplicate', [TemplateVersionController::class, 'duplicate'])->name('versions.duplicate');

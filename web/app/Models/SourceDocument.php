@@ -14,7 +14,7 @@ class SourceDocument extends Model
     public const STALE_AFTER_SECONDS = 120;
 
     protected $fillable = ['original_name', 'disk', 'path', 'mime_type', 'size', 'sha256', 'extracted_html', 'uploaded_by', 'status', 'error', 'model', 'analyzed_at',
-        'progress', 'stage', 'fields_detected', 'estimated_seconds', 'started_at'];
+        'progress', 'stage', 'fields_detected', 'estimated_seconds', 'started_at', 'page_count'];
 
     protected function casts(): array
     {
@@ -32,6 +32,12 @@ class SourceDocument extends Model
             ->where('status', 'analyzing')
             ->where('updated_at', '<', now()->subSeconds(self::STALE_AFTER_SECONDS))
             ->update(['status' => 'failed', 'stage' => 'Échec', 'error' => self::INTERRUPTED]);
+    }
+
+    /** Storage path of a rendered page image (1-based). */
+    public function pagePath(int $page): string
+    {
+        return "source-documents/pages/{$this->id}-{$page}.png";
     }
 
     /** Draft versions proposed from this document (one per detected form). */

@@ -49,6 +49,8 @@ export interface Field {
     /** file */
     file?: { accept?: string[]; max_kb?: number };
     visible_if?: Condition | null;
+    /** Workflow step id of the signer who answers this field when signing (e.g. DAF "Prévu au budget"). */
+    filled_by?: string | null;
 }
 
 export interface Section {

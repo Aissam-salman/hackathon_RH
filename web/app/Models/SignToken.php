@@ -54,6 +54,11 @@ class SignToken extends Model
         return self::query()->usable()->where('token_hash', self::hashOf($plain))->first();
     }
 
+    public function usable(): bool
+    {
+        return $this->used_at === null && $this->revoked_at === null && $this->expires_at->isFuture();
+    }
+
     public function scopeUsable(Builder $query): void
     {
         $query->whereNull('used_at')->whereNull('revoked_at')->where('expires_at', '>', now());

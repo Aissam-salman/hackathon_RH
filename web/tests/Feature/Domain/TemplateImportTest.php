@@ -3,6 +3,8 @@
 namespace Tests\Feature\Domain;
 
 use App\Enums\TemplateVersionStatus;
+use App\Forms\FormSchema;
+use App\Import\DocumentRenderer;
 use App\Import\DocxExtractor;
 use App\Import\InvalidDocument;
 use App\Import\ProposalNormalizer;
@@ -90,7 +92,9 @@ class TemplateImportTest extends TestCase
     private function llmAnswer($request)
     {
         $forms = $this->proposal()['forms'];
-        $form = str_contains($request['messages'][1]['content'], 'UNIQUEMENT le formulaire « Rh10') ? $forms[1] : $forms[0];
+        $content = $request['messages'][1]['content'];
+        $text = is_array($content) ? $content[0]['text'] : $content; // text + screenshots when pages are rendered
+        $form = str_contains($text, 'UNIQUEMENT le formulaire « Rh10') ? $forms[1] : $forms[0];
 
         return Http::response(['choices' => [['message' => ['content' => json_encode(['forms' => [$form]])]]]]);
     }
@@ -351,5 +355,102 @@ class TemplateImportTest extends TestCase
 
         $document->update(['status' => 'done']);
         $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('live', false));
+    }
+
+    public function test_page_screenshots_are_sent_to_the_llm_and_shown_in_review(): void
+    {
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        $this->app->instance(DocumentRenderer::class, new class($png) extends DocumentRenderer
+        {
+            public function __construct(private string $png) {}
+
+            public function render(string $docxPath, string $fileName = 'document.docx'): array
+            {
+                return [$this->png, $this->png];
+            }
+        });
+        $this->fakeLlm();
+
+        $this->actingAs($this->hr)->post(route('templates.import'), ['document' => $this->upload('Rh1  Formulaire interne - demande de recrutement STELOGY.docx')]);
+
+        $document = SourceDocument::first();
+        $this->assertSame(2, $document->page_count);
+
+        Http::assertSent(function ($request) {
+            $content = $request['messages'][1]['content'];
+
+            return is_array($content)
+                && $content[0]['type'] === 'text'
+                && count(array_filter($content, fn ($part) => $part['type'] === 'image_url' && str_starts_with($part['image_url']['url'], 'data:image/png;base64,'))) === 2;
+        });
+
+        $version = TemplateVersion::where('source_document_id', $document->id)->first();
+        $this->get(route('versions.edit', $version))->assertInertia(fn (Assert $page) => $page->has('source.pages', 2));
+        $this->get(route('versions.page', [$version, 1]))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get(route('versions.page', [$version, 3]))->assertNotFound();
+
+        $this->actingAs(User::where('email', 'paul.martin@hackrh.local')->first())->get(route('versions.page', [$version, 1]))->assertForbidden();
+    }
+
+    public function test_the_model_decides_required_fields_and_no_field_needs_review(): void
+    {
+        $result = (new ProposalNormalizer)->normalize([
+            'title' => 'T',
+            'sections' => [['id' => 's', 'title' => 'S', 'fields' => [
+                ['id' => 'a', 'label' => 'Nom :', 'type' => 'text', 'required' => true, 'options' => [], 'multiple' => false, 'columns' => [], 'rows' => [], 'visible_if' => null],
+                ['id' => 'b', 'label' => 'Commentaires', 'type' => 'textarea', 'required' => false, 'options' => [], 'multiple' => false, 'columns' => [], 'rows' => [], 'visible_if' => null],
+            ]]],
+            'steps' => [['id' => 'drh', 'kind' => 'signature', 'role_label' => 'DRH', 'signer_source' => 'employee', 'signer_name' => null, 'signer_email' => null, 'certainty' => 'explicit', 'source' => '']],
+            'notes' => [],
+        ], 'Nom : | (vide)');
+
+        $fields = $result['schema']['sections'][0]['fields'];
+        $this->assertSame(['required', 'optional'], array_column($fields, 'required'));
+        $this->assertSame(['CDD', 'Autre'], array_column((new ProposalNormalizer)->normalize(['title' => 'T', 'steps' => [], 'notes' => [], 'sections' => [['id' => 's', 'title' => 'S', 'fields' => [
+            ['id' => 'c', 'label' => 'Contrat', 'type' => 'choice', 'required' => true, 'multiple' => false, 'columns' => [], 'rows' => [], 'visible_if' => null,
+                'options' => [['value' => 'cdd', 'label' => 'CDD – Durée :'], ['value' => 'autre', 'label' => 'Autre :']]],
+        ]]]], '')['schema']['sections'][0]['fields'][0]['options'], 'label'));
+        $this->assertSame('Nom', $fields[0]['label']);
+        $this->assertArrayNotHasKey('certainty', $fields[0]);
+
+        $result['workflow']['steps'][0]['confirmed'] = true;
+        $this->assertSame([], FormSchema::publicationBlockers($result['schema'], $result['workflow']));
+    }
+
+    public function test_a_question_inside_a_signer_block_is_answered_by_that_signer(): void
+    {
+        $field = fn (array $f) => array_merge(['required' => true, 'options' => [], 'multiple' => false, 'columns' => [], 'rows' => [], 'visible_if' => null, 'filled_by' => null], $f);
+        $step = fn (string $id, string $role) => ['id' => $id, 'kind' => 'signature', 'role_label' => $role, 'signer_source' => 'designate', 'signer_name' => null, 'signer_email' => null, 'certainty' => 'explicit', 'source' => ''];
+
+        $result = (new ProposalNormalizer)->normalize([
+            'title' => 'T',
+            'sections' => [['id' => 's', 'title' => 'S', 'fields' => [
+                $field(['id' => 'job', 'label' => 'Poste', 'type' => 'text']),
+                $field(['id' => 'budget', 'label' => 'Prévu au budget', 'type' => 'boolean', 'filled_by' => 'Validation DAF']),
+                $field(['id' => 'ghost', 'label' => 'Avis', 'type' => 'boolean', 'filled_by' => 'nobody']),
+            ]]],
+            'steps' => [$step('Validation DAF', 'DAF')],
+            'notes' => [],
+        ], '');
+
+        $fields = collect($result['schema']['sections'][0]['fields'])->keyBy('id');
+        $this->assertSame('validation_daf', $fields['budget']['filled_by']);
+        $this->assertSame('validation_daf', $result['workflow']['steps'][0]['id']);
+        $this->assertArrayNotHasKey('filled_by', $fields['ghost']);
+        $this->assertArrayNotHasKey('filled_by', $fields['job']);
+        $this->assertStringContainsString('« Avis »', implode(' ', $result['notes']));
+    }
+
+    public function test_signer_fields_must_point_to_an_existing_step_and_cannot_drive_requester_fields(): void
+    {
+        $schema = ['version' => 1, 'title' => 'T', 'sections' => [['id' => 's', 'title' => 'S', 'fields' => [
+            ['id' => 'budget', 'label' => 'Budget', 'type' => 'boolean', 'required' => 'required', 'filled_by' => 'removed_step'],
+            ['id' => 'detail', 'label' => 'Détail', 'type' => 'text', 'required' => 'optional', 'visible_if' => ['field' => 'budget', 'op' => 'eq', 'value' => true]],
+        ]]]];
+        $workflow = ['steps' => [['id' => 'daf', 'kind' => 'signature', 'role_label' => 'DAF', 'signer_source' => 'designate', 'signer' => null, 'confirmed' => true]]];
+
+        $text = implode(' ', FormSchema::publicationBlockers($schema, $workflow));
+        $this->assertStringContainsString("« Budget » doit être rempli par une étape qui n'existe plus", $text);
+        $this->assertStringContainsString('« Détail » dépend d\'une réponse donnée à la signature', $text);
     }
 }

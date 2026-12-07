@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Step extends Model
 {
     protected $fillable = [
-        'dossier_id', 'snapshot_id', 'position', 'kind', 'role_label',
+        'dossier_id', 'snapshot_id', 'position', 'template_step_id', 'kind', 'role_label',
         'signer_name', 'signer_email', 'status',
     ];
 
@@ -25,6 +25,7 @@ class Step extends Model
             'invited_at' => 'datetime',
             'last_sent_at' => 'datetime',
             'decided_at' => 'datetime',
+            'decision_data' => 'array',
         ];
     }
 

@@ -40,6 +40,12 @@ services:
             - laravel.test
             - pgsql
             - mailpit
+    # Word → PDF conversion (LibreOffice), used to give the LLM a picture of the form.
+    gotenberg:
+        image: 'gotenberg/gotenberg:8'
+        restart: unless-stopped
+        networks:
+            - sail
     pgsql:
         image: 'postgres:18-alpine'
         ports:

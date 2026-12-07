@@ -19,6 +19,8 @@ export interface FormRendererProps {
     attachments?: Attachment[];
     uploadUrl?: string;
     onAttachmentUploaded?: (attachment: Attachment) => void;
+    /** Role label of each signer step, to say who answers signer fields ("Complété par DAF"). */
+    signerRoles?: Record<string, string>;
 }
 
 /**
@@ -34,6 +36,7 @@ export function FormRenderer({
     attachments = [],
     uploadUrl,
     onAttachmentUploaded,
+    signerRoles = {},
 }: FormRendererProps) {
     const visible = useMemo(() => visibleFieldIds(schema, values), [schema, values]);
 
@@ -60,6 +63,7 @@ export function FormRenderer({
                                     attachments={attachments}
                                     uploadUrl={uploadUrl}
                                     onAttachmentUploaded={onAttachmentUploaded}
+                                    signerRole={field.filled_by ? (signerRoles[field.filled_by] ?? 'un signataire') : undefined}
                                 />
                             ))}
                         </CardContent>
@@ -79,9 +83,10 @@ interface FieldRowProps {
     attachments: Attachment[];
     uploadUrl?: string;
     onAttachmentUploaded?: (attachment: Attachment) => void;
+    signerRole?: string;
 }
 
-function FieldRow({ field, value, onChange, errors, readOnly, attachments, uploadUrl, onAttachmentUploaded }: FieldRowProps) {
+function FieldRow({ field, value, onChange, errors, readOnly, attachments, uploadUrl, onAttachmentUploaded, signerRole }: FieldRowProps) {
     const error = errors[field.id];
     const isWide = field.type === 'table' || field.type === 'textarea';
 
@@ -112,7 +117,10 @@ function FieldRow({ field, value, onChange, errors, readOnly, attachments, uploa
     if (readOnly) {
         return (
             <div className={cn('grid gap-1', !isWide && field.type !== 'file' && 'sm:grid-cols-[minmax(0,16rem)_1fr] sm:gap-4')}>
-                <dt className="text-muted-foreground text-sm">{field.label}</dt>
+                <dt className="text-muted-foreground text-sm">
+                    {field.label}
+                    {signerRole && <span className="block text-xs italic">complété par {signerRole} à la signature</span>}
+                </dt>
                 <dd>{control}</dd>
             </div>
         );

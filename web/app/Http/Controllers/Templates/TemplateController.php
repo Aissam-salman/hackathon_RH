@@ -10,6 +10,7 @@ use App\Jobs\AnalyzeSourceDocument;
 use App\Models\FormTemplate;
 use App\Models\SourceDocument;
 use App\Models\TemplateVersion;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -34,6 +35,11 @@ class TemplateController extends Controller
             'listed' => $template->versions->contains('status', TemplateVersionStatus::Published),
             'restorable' => ! $template->versions->contains('status', TemplateVersionStatus::Published)
                 && $template->versions->contains('status', TemplateVersionStatus::Archived),
+            // One-line status for the template list, and what can be done with it.
+            'published_version_id' => $template->versions->firstWhere('status', TemplateVersionStatus::Published)?->id,
+            'draft_version_id' => $template->versions->firstWhere('status', TemplateVersionStatus::Draft)?->id,
+            'has_employee_step' => collect($template->versions->firstWhere('status', TemplateVersionStatus::Published)?->workflow['steps'] ?? [])
+                ->contains('signer_source', 'employee'),
             'versions' => $template->versions->map(fn (TemplateVersion $v) => [
                 'id' => $v->id,
                 'number' => $v->number,
@@ -43,15 +49,23 @@ class TemplateController extends Controller
             ])->sortByDesc('number')->values(),
         ]);
 
-        $imports = SourceDocument::latest()->limit(10)->get()->map(fn (SourceDocument $d) => [
+        // Only analyses still running or failed: finished ones appear as templates.
+        $imports = SourceDocument::whereIn('status', ['pending', 'analyzing', 'failed'])->latest()->limit(5)->get()->map(fn (SourceDocument $d) => [
             'id' => $d->id,
             'name' => $d->original_name,
             'status' => $d->status,
             'error' => $d->error,
+            'progress' => $d->progress,
+            'stage' => $d->stage,
             'created_at' => $d->created_at->toIso8601String(),
         ]);
 
-        return Inertia::render('templates/index', ['templates' => $templates, 'imports' => $imports]);
+        return Inertia::render('templates/index', [
+            'templates' => $templates,
+            'imports' => $imports,
+            // People a process can be sent to (anyone with an account, except oneself).
+            'people' => User::whereKeyNot(request()->user()->id)->orderBy('name')->get(['id', 'name', 'email']),
+        ]);
     }
 
     public function import(Request $request): RedirectResponse

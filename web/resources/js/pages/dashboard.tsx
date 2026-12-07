@@ -14,11 +14,10 @@ import {
     CheckCircle2,
     ClipboardCheck,
     FilePen,
-    FilePlus2,
-    FileUp,
     LibraryBig,
     LoaderCircle,
     PenLine,
+    Play,
     RotateCcw,
     Send,
 } from 'lucide-react';
@@ -95,24 +94,15 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                                 {todo.length === 0 ? 'Rien ne vous attend pour le moment.' : `${todo.length} action(s) vous attendent.`}
                             </p>
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                            <Button variant="brand" asChild>
-                                <Link href={route('forms.index')}>
-                                    <FilePlus2 className="size-4" /> Nouveau dossier
-                                </Link>
-                            </Button>
-                            {is_hr && (
-                                <Button
-                                    variant="outline"
-                                    className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                                    asChild
-                                >
+                        {is_hr && (
+                            <div className="flex flex-wrap gap-2">
+                                <Button variant="brand" asChild>
                                     <Link href={route('templates.index')}>
-                                        <FileUp className="size-4" /> Importer un Word
+                                        <Play className="size-4" /> Lancer un processus
                                     </Link>
                                 </Button>
-                            )}
-                        </div>
+                            </div>
+                        )}
                     </div>
                 </section>
 
@@ -140,17 +130,27 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                         </CardHeader>
                         <CardContent>
                             <ol className="grid gap-4 sm:grid-cols-3">
-                                {[
-                                    ['Choisissez un formulaire', 'Cliquez sur « Nouveau dossier » et choisissez le formulaire RH à remplir.'],
-                                    [
-                                        'Remplissez et envoyez',
-                                        'Les champs obligatoires sont signalés. Vous pouvez enregistrer et reprendre plus tard.',
-                                    ],
-                                    [
-                                        'Les signatures se font par e-mail',
-                                        'Après vérification RH, chaque signataire reçoit un lien, à tour de rôle. Suivez tout ici.',
-                                    ],
-                                ].map(([title, text], i) => (
+                                {(is_hr
+                                    ? [
+                                          [
+                                              'Importez un Word',
+                                              'Dans « Modèles », importez votre formulaire : il est transformé en formulaire en ligne.',
+                                          ],
+                                          ['Lancez-le', 'Remplissez-le vous-même ou envoyez-le à une personne, qui le reçoit par e-mail.'],
+                                          [
+                                              'Suivez les signatures',
+                                              'Chaque signataire reçoit un lien à tour de rôle. Tout se suit dans « Processus en cours ».',
+                                          ],
+                                      ]
+                                    : [
+                                          ['Vous recevez un e-mail', 'Les RH vous envoient un formulaire à remplir : il apparaît aussi ici.'],
+                                          [
+                                              'Remplissez et envoyez',
+                                              'Les champs obligatoires sont signalés. Vous pouvez enregistrer et reprendre plus tard.',
+                                          ],
+                                          ['Suivez votre dossier', 'Après vérification RH, les signatures se font par e-mail, à tour de rôle.'],
+                                      ]
+                                ).map(([title, text], i) => (
                                     <li key={title} className="flex gap-3">
                                         <span className="bg-brand-yellow text-brand-ink flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold">
                                             {i + 1}

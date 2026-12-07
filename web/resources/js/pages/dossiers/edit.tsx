@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WorkflowSteps } from '@/components/workflow-steps';
 import AppLayout from '@/layouts/app-layout';
+import { requesterSchema } from '@/lib/form-dsl';
 import type { BreadcrumbItem } from '@/types';
 import type { Attachment, Contact, DossierPageProps } from '@/types/dossier';
 import type { FormValues } from '@/types/form-dsl';
@@ -88,7 +89,7 @@ export default function DossierEdit({ dossier, schema, workflow, attachments: in
                     )}
 
                     <FormRenderer
-                        schema={schema}
+                        schema={requesterSchema(schema)}
                         values={form.data.data as FormValues}
                         onChange={setValue}
                         errors={errors}

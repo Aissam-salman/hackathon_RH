@@ -91,7 +91,7 @@ class FormDslTest extends TestCase
         $this->assertSame([], FormSchema::publicationBlockers($definition['schema'], $definition['workflow']));
     }
 
-    public function test_undetermined_or_unconfirmed_elements_block_publication(): void
+    public function test_only_structure_and_signing_circuit_block_publication(): void
     {
         $schema = ['version' => 1, 'title' => 'T', 'sections' => [['id' => 's', 'title' => 'S', 'fields' => [
             ['id' => 'a', 'label' => 'A', 'type' => 'text', 'required' => 'unknown'],
@@ -106,9 +106,13 @@ class FormDslTest extends TestCase
         $blockers = FormSchema::publicationBlockers($schema, $workflow);
         $text = implode("\n", $blockers);
 
-        $this->assertCount(7, $blockers);
-        foreach (['« A »', 'unique ou multiple', '« C » : élément incertain', '« zzz »', "signature ou d'une validation", 'à confirmer', 'adresse e-mail'] as $needle) {
+        // Fields are decided by the analysis: only structure and the signing circuit block publication.
+        $this->assertCount(4, $blockers);
+        foreach (['« zzz »', "signature ou d'une validation", 'à confirmer', 'adresse e-mail'] as $needle) {
             $this->assertStringContainsString($needle, $text);
+        }
+        foreach (['« A »', 'unique ou multiple', 'élément incertain'] as $needle) {
+            $this->assertStringNotContainsString($needle, $text);
         }
     }
 

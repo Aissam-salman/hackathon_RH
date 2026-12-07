@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Signing;
 
 use App\Enums\StepStatus;
+use App\Forms\FormSchema;
 use App\Http\Controllers\Controller;
 use App\Models\DossierAttachment;
 use App\Models\SignToken;
@@ -36,6 +37,8 @@ class SignController extends Controller
 
         return Inertia::render('sign/show', [
             'token' => $token,
+            // Questions this signer answers with their decision (e.g. DAF "Prévu au budget").
+            'fields' => FormSchema::stepFields($snapshot->content['schema'], $step->template_step_id),
             'step' => [
                 'kind' => $step->kind->value,
                 'role_label' => $step->role_label,
@@ -67,9 +70,10 @@ class SignController extends Controller
         $validated = $request->validate([
             'decision' => ['required', 'in:sign,refuse'],
             'comment' => ['nullable', 'string', 'max:2000'],
+            'answers' => ['nullable', 'array'],
         ]);
 
-        $step = Circuit::decide($token, $validated['decision'] === 'sign', $validated['comment'] ?? null);
+        $step = Circuit::decide($token, $validated['decision'] === 'sign', $validated['comment'] ?? null, $validated['answers'] ?? []);
 
         if (! $step) {
             return $this->unavailable($request);

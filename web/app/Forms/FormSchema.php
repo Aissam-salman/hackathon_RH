@@ -30,6 +30,32 @@ final class FormSchema
     }
 
     /**
+     * Fields filled by the person completing the form (not by a signer).
+     *
+     * @param  array<string, mixed>  $schema
+     * @return list<array<string, mixed>>
+     */
+    public static function requesterFields(array $schema): array
+    {
+        return array_values(array_filter(self::fields($schema), fn (array $f) => empty($f['filled_by'])));
+    }
+
+    /**
+     * Fields a signer completes with their decision (e.g. DAF "Prévu au budget").
+     *
+     * @param  array<string, mixed>  $schema
+     * @return list<array<string, mixed>>
+     */
+    public static function stepFields(array $schema, ?string $stepId): array
+    {
+        if ($stepId === null) {
+            return [];
+        }
+
+        return array_values(array_filter(self::fields($schema), fn (array $f) => ($f['filled_by'] ?? null) === $stepId));
+    }
+
+    /**
      * Structural errors: the schema cannot be rendered or validated if any are returned.
      *
      * @param  array<string, mixed>  $schema
@@ -98,23 +124,28 @@ final class FormSchema
     {
         $blockers = self::structuralErrors($schema);
 
+        // Fields are decided by the analysis and not reviewed one by one (HR decision):
+        // only the structure and the signing circuit (who signs, in which order, at which address) block publication.
+
+        $steps = $workflow['steps'] ?? [];
+        $stepIds = array_column($steps, 'id');
+        $signerFieldIds = [];
+
         foreach (self::fields($schema) as $field) {
-            $label = $field['label'] ?? $field['id'] ?? '?';
-
-            if (($field['required'] ?? null) === 'unknown') {
-                $blockers[] = "« {$label} » : préciser s'il est obligatoire ou facultatif.";
-            }
-
-            if (($field['type'] ?? null) === 'choice' && ! is_bool($field['multiple'] ?? null)) {
-                $blockers[] = "« {$label} » : préciser si le choix est unique ou multiple.";
-            }
-
-            if (($field['certainty'] ?? null) === 'uncertain' && ! ($field['confirmed'] ?? false)) {
-                $blockers[] = "« {$label} » : élément incertain à confirmer.";
+            if (! empty($field['filled_by'])) {
+                $signerFieldIds[] = $field['id'];
+                if (! in_array($field['filled_by'], $stepIds, true)) {
+                    $blockers[] = "« {$field['label']} » doit être rempli par une étape qui n'existe plus dans le circuit.";
+                }
             }
         }
 
-        $steps = $workflow['steps'] ?? [];
+        // The requester cannot see signer fields, so their answers cannot drive what the requester sees.
+        foreach (self::requesterFields($schema) as $field) {
+            if (array_intersect(Condition::referencedFields($field['visible_if'] ?? null), $signerFieldIds)) {
+                $blockers[] = "« {$field['label']} » dépend d'une réponse donnée à la signature : retirez cette condition.";
+            }
+        }
 
         if ($steps === []) {
             $blockers[] = 'Le circuit ne contient aucune étape.';

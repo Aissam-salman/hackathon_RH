@@ -60,13 +60,14 @@ class TemplateLifecycleTest extends TestCase
 
         $this->post(route('templates.archive', $this->rh1))->assertRedirect();
 
-        $this->get(route('forms.index'))->assertInertia(fn (Assert $page) => $page->has('templates', 1)->where('templates.0.name', 'Rh9 - Demande de formation'));
+        $launchable = fn () => collect($this->get(route('templates.index'))->viewData('page')['props']['templates'])->whereNotNull('published_version_id')->pluck('name')->all();
+        $this->assertSame(['Rh9 - Demande de formation'], $launchable());
         $this->get(route('dossiers.show', $dossier))->assertOk();
         $this->get(route('templates.index'))->assertInertia(fn (Assert $page) => $page
             ->where('templates', fn ($templates) => collect($templates)->firstWhere('id', $this->rh1->id)['restorable'] === true));
 
         $this->post(route('templates.restore', $this->rh1))->assertRedirect();
-        $this->get(route('forms.index'))->assertInertia(fn (Assert $page) => $page->has('templates', 2));
+        $this->assertCount(2, $launchable());
     }
 
     public function test_only_hr_and_admins_manage_templates(): void

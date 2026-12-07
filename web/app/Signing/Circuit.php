@@ -6,6 +6,8 @@ use App\Audit\AuditLog;
 use App\Enums\ReviewDecision;
 use App\Enums\StepKind;
 use App\Enums\StepStatus;
+use App\Forms\FormSchema;
+use App\Forms\RulesBuilder;
 use App\Jobs\SendStepInvitation;
 use App\Models\Contact;
 use App\Models\Dossier;
@@ -26,6 +28,7 @@ use App\States\Dossier\Validated;
 use App\States\Dossier\ValidationRejected;
 use App\Support\SafeNotify;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -82,9 +85,12 @@ final class Circuit
     /**
      * Records a signer's explicit decision. Returns the step, or null if the link can no longer be used.
      */
-    public static function decide(string $plainToken, bool $sign, ?string $comment): ?Step
+    /**
+     * @param  array<string, mixed>  $answers  the signer's answers to the fields of their step (e.g. "Prévu au budget")
+     */
+    public static function decide(string $plainToken, bool $sign, ?string $comment, array $answers = []): ?Step
     {
-        return DB::transaction(function () use ($plainToken, $sign, $comment) {
+        return DB::transaction(function () use ($plainToken, $sign, $comment, $answers) {
             $token = SignToken::where('token_hash', SignToken::hashOf($plainToken))->lockForUpdate()->first();
             if (! $token) {
                 return null;
@@ -93,7 +99,14 @@ final class Circuit
             $step = Step::lockForUpdate()->find($token->step_id);
             $dossier = Dossier::lockForUpdate()->find($step->dossier_id);
 
-            if ($step->status !== StepStatus::Invited || ! $dossier->state instanceof PendingSignature || ! $token->consume()) {
+            if ($step->status !== StepStatus::Invited || ! $dossier->state instanceof PendingSignature || ! $token->usable()) {
+                return null;
+            }
+
+            // Signer fields are required to sign; validated before the link is consumed so a mistake can be corrected.
+            $decisionData = $sign ? self::validateSignerAnswers($step, $answers) : null;
+
+            if (! $token->consume()) {
                 return null;
             }
 
@@ -101,6 +114,7 @@ final class Circuit
                 'status' => $sign ? StepStatus::Signed : StepStatus::Refused,
                 'decided_at' => now(),
                 'decision_comment' => $comment,
+                'decision_data' => $decisionData ?: null,
             ])->save();
 
             AuditLog::record($sign ? 'step.signed' : 'step.refused', $dossier, [
@@ -114,6 +128,7 @@ final class Circuit
                 'snapshot_sha256' => $step->snapshot?->sha256,
                 'token_id' => $token->id,
                 'comment' => $comment,
+                'answers' => $decisionData ?: null,
             ]);
 
             if (! $sign) {
@@ -169,6 +184,26 @@ final class Circuit
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $answers
+     * @return array<string, mixed>
+     */
+    private static function validateSignerAnswers(Step $step, array $answers): array
+    {
+        $content = $step->snapshot?->content ?? [];
+        $schema = $content['schema'] ?? [];
+        $fields = FormSchema::stepFields($schema, $step->template_step_id);
+
+        if ($fields === []) {
+            return [];
+        }
+
+        $known = array_intersect_key($answers, array_flip(array_column($fields, 'id')));
+        $data = [...($content['data'] ?? []), ...$known];
+
+        return Validator::make($data, RulesBuilder::rules($schema, $data, $step->template_step_id), [], RulesBuilder::attributes($schema))->validate();
+    }
+
     private static function activate(Step $step): void
     {
         $step->forceFill(['status' => StepStatus::Invited, 'invited_at' => now()])->save();
@@ -209,6 +244,7 @@ final class Circuit
             }
 
             $steps[] = [
+                'template_step_id' => $step['id'] ?? null,
                 'kind' => StepKind::from($step['kind']),
                 'role_label' => $step['role_label'],
                 'signer_name' => $name,

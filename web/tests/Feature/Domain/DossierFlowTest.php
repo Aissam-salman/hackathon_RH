@@ -58,16 +58,28 @@ class DossierFlowTest extends TestCase
         return Dossier::latest('created_at')->first();
     }
 
-    public function test_catalog_lists_published_templates(): void
+    public function test_processes_are_launched_from_the_template_list(): void
     {
-        $this->actingAs($this->requester)
-            ->get(route('forms.index'))
+        $this->actingAs($this->requester)->get('/forms')->assertRedirect('/templates');
+        $this->actingAs($this->requester)->get('/reviews')->assertRedirect('/dossiers?filtre=a-valider');
+
+        $this->actingAs(User::where('email', 'rh@hackrh.local')->first())
+            ->get(route('templates.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->component('forms/index')
-                ->has('templates', 2)
-                ->where('templates.0.name', 'Rh1 - Demande de recrutement')
-                ->where('can_act_for_others', false)
-                ->has('employees', 0));
+                ->component('templates/index')
+                ->where('templates', fn ($templates) => collect($templates)->contains(fn ($t) => $t['name'] === 'Rh1 - Demande de recrutement' && $t['published_version_id'] !== null))
+                ->has('people'));
+    }
+
+    public function test_process_list_says_who_is_expected_to_act(): void
+    {
+        $dossier = $this->createDossier();
+
+        $this->get(route('dossiers.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('is_hr', false)
+            ->where('dossiers.0.id', $dossier->id)
+            ->where('dossiers.0.waiting_for', $this->requester->name)
+            ->where('dossiers.0.editable', true));
     }
 
     public function test_requester_creates_a_draft_bound_to_the_published_version(): void
@@ -89,7 +101,7 @@ class DossierFlowTest extends TestCase
     {
         $dossier = $this->createDossier();
 
-        $this->put(route('dossiers.update', $dossier), ['data' => ['job_title' => 'Dev', 'hacker' => 'x']])
+        $this->put(route('dossiers.update', $dossier), ['data' => ['job_title' => 'Dev', 'hacker' => 'x', 'budgeted' => true]])
             ->assertSessionHasNoErrors();
 
         $this->assertSame(['job_title' => 'Dev'], $dossier->fresh()->data);

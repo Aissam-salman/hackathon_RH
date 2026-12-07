@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dossiers;
 
 use App\Audit\AuditLog;
 use App\Enums\ReviewDecision;
+use App\Enums\StepStatus;
 use App\Forms\FormSchema;
 use App\Forms\RulesBuilder;
 use App\Http\Controllers\Controller;
@@ -17,6 +18,7 @@ use App\Models\Step;
 use App\Models\User;
 use App\Notifications\FormAwaitingValidation;
 use App\Signing\Circuit;
+use App\States\Dossier\Draft;
 use App\States\Dossier\PendingValidation;
 use App\Support\SafeNotify;
 use Illuminate\Http\RedirectResponse;
@@ -35,26 +37,41 @@ class DossierController extends Controller
         $user = $request->user();
 
         $dossiers = Dossier::query()
-            ->with('templateVersion.template', 'requester', 'employee')
+            ->with('templateVersion.template', 'requester', 'employee', 'steps')
             ->unless($user->hasAnyRole(['admin', 'rh']), fn ($query) => $query
                 ->where(fn ($q) => $q->where('requester_id', $user->id)
                     ->orWhere('employee_id', $user->id)
                     ->orWhere('validator_id', $user->id)))
             ->latest('updated_at')
             ->get()
-            ->map(fn (Dossier $dossier) => [
-                'id' => $dossier->id,
-                'reference' => $dossier->reference,
-                'template' => $dossier->templateVersion->template->name,
-                'version' => $dossier->templateVersion->number,
-                'requester' => $dossier->requester->name,
-                'employee' => $dossier->employee?->name,
-                'state' => ['name' => $dossier->state->getValue(), 'label' => $dossier->state->label()],
-                'editable' => $user->can('update', $dossier),
-                'updated_at' => $dossier->updated_at->toIso8601String(),
-            ]);
+            ->map(function (Dossier $dossier) use ($user) {
+                $active = $dossier->steps->firstWhere('status', StepStatus::Invited);
 
-        return Inertia::render('dossiers/index', ['dossiers' => $dossiers]);
+                return [
+                    'id' => $dossier->id,
+                    'reference' => $dossier->reference,
+                    'template' => $dossier->templateVersion->template->name,
+                    'requester' => $dossier->requester->name,
+                    'employee' => $dossier->employee?->name,
+                    'state' => ['name' => $dossier->state->getValue(), 'label' => $dossier->state->label()],
+                    // Where the process stands, in one line: who is expected to act now.
+                    'waiting_for' => match (true) {
+                        $active !== null => "{$active->signer_name} ({$active->role_label})",
+                        $dossier->state instanceof Draft => $dossier->requester->name,
+                        default => null,
+                    },
+                    'signed' => $dossier->steps->where('status', StepStatus::Signed)->count(),
+                    'total_steps' => $dossier->steps->count(),
+                    'editable' => $user->can('update', $dossier),
+                    'reviewable' => $user->can('review', $dossier),
+                    'updated_at' => $dossier->updated_at->toIso8601String(),
+                ];
+            });
+
+        return Inertia::render('dossiers/index', [
+            'dossiers' => $dossiers,
+            'is_hr' => $user->hasAnyRole(['admin', 'rh']),
+        ]);
     }
 
     public function store(Request $request, FormTemplate $template): RedirectResponse
@@ -107,6 +124,8 @@ class DossierController extends Controller
                 'last_send_error' => $step->last_send_error,
                 'decided_at' => $step->decided_at?->toIso8601String(),
                 'decision_comment' => $step->decision_comment,
+                'template_step_id' => $step->template_step_id,
+                'decision_data' => $step->decision_data,
             ]),
             'reviews' => $dossier->reviews()->with('reviewer')->get()->map(fn (FormReview $review) => [
                 'decision' => $review->decision->value,
@@ -260,7 +279,8 @@ class DossierController extends Controller
      */
     private function knownFields(Dossier $dossier, array $input): array
     {
-        $ids = array_column(FormSchema::fields($dossier->templateVersion->schema), 'id');
+        // Signer fields (filled at signing time) are never accepted from the requester.
+        $ids = array_column(FormSchema::requesterFields($dossier->templateVersion->schema), 'id');
 
         return array_intersect_key($input, array_flip($ids));
     }

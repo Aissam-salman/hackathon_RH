@@ -18,7 +18,7 @@ use Throwable;
  */
 class TemplateAnalyzer
 {
-    public function __construct(private OpenRouterClient $llm, private DocxExtractor $extractor) {}
+    public function __construct(private OpenRouterClient $llm, private DocxExtractor $extractor, private DocumentRenderer $renderer) {}
 
     public function analyze(SourceDocument $document): void
     {
@@ -29,6 +29,14 @@ class TemplateAnalyzer
 
         try {
             $text = $document->extracted_html ?? $this->extractor->extract(Storage::disk($document->disk)->path($document->path));
+
+            // Page screenshots give the model the visual layout (answer areas, checkbox groups, grids).
+            $document->forceFill(['stage' => 'Capture du document'])->save();
+            $pages = $this->renderer->render(Storage::disk($document->disk)->path($document->path), $document->original_name);
+            foreach ($pages as $i => $png) {
+                Storage::disk($document->disk)->put($document->pagePath($i + 1), $png);
+            }
+            $document->forceFill(['page_count' => count($pages)])->save();
 
             // One LLM call per form detected in the document: shorter, complete answers, never merged.
             $chunks = DocxExtractor::splitForms($text);
@@ -73,6 +81,7 @@ class TemplateAnalyzer
                     'hr_form_proposal',
                     ProposalSchema::schema(),
                     $onProgress,
+                    $pages,
                 );
 
                 foreach (array_filter($proposal['forms'] ?? [], 'is_array') as $form) {

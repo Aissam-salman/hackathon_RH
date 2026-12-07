@@ -26,10 +26,19 @@ class OpenRouterClient
     /**
      * @param  array<string, mixed>  $schema
      * @param  (callable(string $content, int $reasoningChars): void)|null  $onProgress  called while the answer streams in
+     * @param  list<string>  $images  PNG binaries sent along with the text (form screenshots)
      * @return array<string, mixed>
      */
-    public function json(string $system, string $user, string $schemaName, array $schema, ?callable $onProgress = null): array
+    public function json(string $system, string $user, string $schemaName, array $schema, ?callable $onProgress = null, array $images = []): array
     {
+        $userContent = $images === [] ? $user : [
+            ['type' => 'text', 'text' => $user],
+            ...array_map(fn (string $png) => [
+                'type' => 'image_url',
+                'image_url' => ['url' => 'data:image/png;base64,'.base64_encode($png)],
+            ], $images),
+        ];
+
         $key = config('services.openrouter.key');
         if (! $key) {
             throw new RuntimeException('Clé OpenRouter manquante (OPENROUTER_API_KEY).');
@@ -46,7 +55,7 @@ class OpenRouterClient
                     'max_tokens' => 32000,
                     'messages' => [
                         ['role' => 'system', 'content' => $system],
-                        ['role' => 'user', 'content' => $user],
+                        ['role' => 'user', 'content' => $userContent],
                     ],
                     'stream' => $onProgress !== null,
                     'response_format' => [

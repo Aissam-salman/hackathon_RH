@@ -27,7 +27,7 @@ class DistributionController extends Controller
         $ids = $request->validate([
             'user_ids' => ['required', 'array', 'min:1'],
             'user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
-        ], ['user_ids.required' => 'Sélectionnez au moins un salarié.'])['user_ids'];
+        ], ['user_ids.required' => 'Choisissez au moins une personne.'])['user_ids'];
 
         $hr = $request->user();
         $recipients = User::whereIn('id', $ids)->get();
@@ -47,7 +47,7 @@ class DistributionController extends Controller
         });
 
         return to_route('dossiers.index')->with('success', $recipients->count() === 1
-            ? "Formulaire envoyé à {$recipients->first()->name}."
-            : "Formulaire envoyé à {$recipients->count()} salariés.");
+            ? "Formulaire envoyé à {$recipients->first()->name} : il ou elle a reçu un e-mail pour le remplir."
+            : "Formulaire envoyé à {$recipients->count()} personnes : chacune a reçu un e-mail pour le remplir.");
     }
 }

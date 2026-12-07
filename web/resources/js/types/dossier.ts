@@ -48,6 +48,8 @@ export interface CircuitStep {
     last_send_error: string | null;
     decided_at: string | null;
     decision_comment: string | null;
+    template_step_id: string | null;
+    decision_data: Record<string, unknown> | null;
 }
 
 export interface Review {

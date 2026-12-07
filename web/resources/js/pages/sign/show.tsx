@@ -5,15 +5,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import PublicLayout from '@/layouts/public-layout';
+import { requesterSchema, signerSchema } from '@/lib/form-dsl';
 import { formatDateTime, formatLongDateTime } from '@/lib/format';
 import type { Attachment } from '@/types/dossier';
-import type { FormSchema, FormValues } from '@/types/form-dsl';
+import type { Field, FormSchema, FormValues } from '@/types/form-dsl';
+import type { FormDataConvertible } from '@inertiajs/core';
 import { Head, useForm } from '@inertiajs/react';
 import { Check, Info, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 
 interface SignProps {
     token: string;
+    fields: Field[];
     step: { kind: 'signature' | 'approval'; role_label: string; signer_name: string | null; position: number; total: number };
     previous: { role_label: string; signer_name: string | null; decided_at: string | null }[];
     snapshot: {
@@ -27,13 +30,14 @@ interface SignProps {
 }
 
 /** Frozen document + explicit "Signer" / "Refuser". Loading this page never records a decision (CDC 6.2). */
-export default function SignShow({ token, step, previous, snapshot }: SignProps) {
+export default function SignShow({ token, fields, step, previous, snapshot }: SignProps) {
     const form = useForm({ decision: '', comment: '' });
+    const [answers, setAnswers] = useState<FormValues>({});
     const [refusing, setRefusing] = useState(false);
     const verb = step.kind === 'approval' ? 'valider' : 'signer';
 
     const decide = (decision: 'sign' | 'refuse') => {
-        form.transform((data) => ({ ...data, decision }));
+        form.transform((data) => ({ ...data, decision, answers: answers as Record<string, FormDataConvertible> }));
         form.post(route('sign.decide', token));
     };
 
@@ -57,7 +61,7 @@ export default function SignShow({ token, step, previous, snapshot }: SignProps)
                         </AlertDescription>
                     </Alert>
 
-                    <FormRenderer schema={snapshot.schema} values={snapshot.data} attachments={snapshot.attachments} readOnly />
+                    <FormRenderer schema={requesterSchema(snapshot.schema)} values={snapshot.data} attachments={snapshot.attachments} readOnly />
                 </div>
 
                 <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
@@ -79,6 +83,18 @@ export default function SignShow({ token, step, previous, snapshot }: SignProps)
                                 </li>
                                 <li>Ce lien ne fonctionne qu'une seule fois.</li>
                             </ul>
+
+                            {fields.length > 0 && !refusing && (
+                                <div className="border-brand-yellow bg-brand-yellow/10 rounded-md border-l-4 p-3">
+                                    <p className="mb-2 text-xs font-semibold tracking-wide uppercase">À compléter pour signer</p>
+                                    <FormRenderer
+                                        schema={signerSchema(snapshot.schema, fields, 'Votre réponse')}
+                                        values={answers}
+                                        onChange={(id, value) => setAnswers((a) => ({ ...a, [id]: value }))}
+                                        errors={form.errors as Record<string, string>}
+                                    />
+                                </div>
+                            )}
 
                             {refusing && (
                                 <div className="grid gap-2">

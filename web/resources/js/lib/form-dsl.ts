@@ -65,11 +65,6 @@ export function publicationBlockers(schema: FormSchema, workflow: Workflow): str
             if (!seen.has(ref)) blockers.push(`La condition de « ${label} » référence « ${ref} », qui n'est pas déclaré avant lui.`);
         }
         seen.add(field.id);
-
-        if (field.required === 'unknown') blockers.push(`« ${label} » : préciser s'il est obligatoire ou facultatif.`);
-        if (field.type === 'choice' && typeof field.multiple !== 'boolean')
-            blockers.push(`« ${label} » : préciser si le choix est unique ou multiple.`);
-        if (field.certainty === 'uncertain' && !field.confirmed) blockers.push(`« ${label} » : élément incertain à confirmer.`);
     }
 
     if (workflow.steps.length === 0) blockers.push('Le circuit ne contient aucune étape.');
@@ -92,4 +87,14 @@ export function referencedFields(condition: Condition | null | undefined): strin
     if ('any' in condition) return condition.any.flatMap(referencedFields);
     if ('not' in condition) return referencedFields(condition.not);
     return [condition.field];
+}
+
+/** The form as the requester sees it: without the questions answered by signers. */
+export function requesterSchema(schema: FormSchema): FormSchema {
+    return { ...schema, sections: schema.sections.map((s) => ({ ...s, fields: s.fields.filter((f) => !f.filled_by) })) };
+}
+
+/** A single-section schema holding the questions a given signer answers. */
+export function signerSchema(schema: FormSchema, fields: Field[], title = 'Vos réponses'): FormSchema {
+    return { ...schema, sections: [{ id: 'signer', title, fields }] };
 }
