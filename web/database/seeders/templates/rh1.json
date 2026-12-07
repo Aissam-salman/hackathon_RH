@@ -1,0 +1,93 @@
+{
+    "schema": {
+        "version": 1,
+        "title": "Rh1 - Formulaire interne de demande de recrutement",
+        "sections": [
+            {
+                "id": "poste",
+                "title": "Poste",
+                "fields": [
+                    { "id": "request_date", "label": "Date de la demande", "type": "date", "required": "required", "certainty": "inferred", "source": "Date de la demande :" },
+                    { "id": "job_title", "label": "Intitulé du poste", "type": "text", "required": "required", "certainty": "inferred", "source": "Intitulé du poste :" },
+                    { "id": "department", "label": "Service", "type": "text", "required": "required", "certainty": "inferred", "source": "Service :" },
+                    { "id": "manager", "label": "Manager", "type": "text", "required": "required", "certainty": "inferred", "source": "Manager :" },
+                    { "id": "location", "label": "Localisation du poste", "type": "text", "required": "required", "certainty": "inferred", "source": "Localisation du poste :" },
+                    { "id": "is_new_position", "label": "Création de poste", "type": "boolean", "required": "required", "certainty": "explicit", "source": "Création de poste : ☐ Oui ☐ Non" },
+                    { "id": "is_replacement", "label": "Remplacement", "type": "boolean", "required": "required", "certainty": "explicit", "source": "Remplacement : ☐ Oui ☐ Non" },
+                    {
+                        "id": "replaced_person_name", "label": "Nom de la personne remplacée", "type": "text", "required": "required",
+                        "certainty": "explicit", "source": "Si oui, indiquer le nom de la personne remplacée :",
+                        "visible_if": { "field": "is_replacement", "op": "eq", "value": true }
+                    },
+                    {
+                        "id": "replaced_person_salary", "label": "Salaire annuel de la personne remplacée", "type": "money", "required": "required",
+                        "certainty": "inferred", "source": "Salaire annuel de la personne remplacée :",
+                        "visible_if": { "field": "is_replacement", "op": "eq", "value": true }
+                    }
+                ]
+            },
+            {
+                "id": "contrat",
+                "title": "Contrat",
+                "fields": [
+                    {
+                        "id": "contract_type", "label": "Nature du contrat", "type": "choice", "required": "required", "multiple": false,
+                        "certainty": "inferred", "source": "☐ CDI ☐ CDD – Durée : ☐ Intérim – Durée : ☐ Alternance ☐ Stage",
+                        "options": [
+                            { "value": "cdi", "label": "CDI" },
+                            { "value": "cdd", "label": "CDD" },
+                            { "value": "interim", "label": "Intérim" },
+                            { "value": "alternance", "label": "Alternance" },
+                            { "value": "stage", "label": "Stage" }
+                        ]
+                    },
+                    {
+                        "id": "contract_duration", "label": "Durée du contrat", "type": "text", "required": "required",
+                        "certainty": "explicit", "source": "CDD – Durée : / Intérim – Durée :",
+                        "visible_if": { "field": "contract_type", "op": "in", "value": ["cdd", "interim"] }
+                    },
+                    { "id": "start_date", "label": "Date d'intégration", "type": "date", "required": "required", "certainty": "inferred", "source": "Date d'intégration :" },
+                    {
+                        "id": "status", "label": "Statut", "type": "choice", "required": "required", "multiple": false,
+                        "certainty": "inferred", "source": "Statut : ☐ Cadre ☐ Non-cadre",
+                        "options": [{ "value": "cadre", "label": "Cadre" }, { "value": "non_cadre", "label": "Non-cadre" }]
+                    }
+                ]
+            },
+            {
+                "id": "profil",
+                "title": "Missions et profil",
+                "fields": [
+                    { "id": "missions", "label": "Détail des missions", "type": "textarea", "required": "required", "certainty": "inferred", "source": "Détail des missions :" },
+                    { "id": "education", "label": "Niveau d'études / Diplômes", "type": "textarea", "required": "optional", "certainty": "inferred", "source": "Profil du candidat : Niveau d'études / Diplômes" },
+                    { "id": "experience_years", "label": "Années d'expérience", "type": "text", "required": "optional", "certainty": "inferred", "source": "Années d'expériences" },
+                    { "id": "skills", "label": "Savoir-faire spécifique", "type": "textarea", "required": "optional", "certainty": "inferred", "source": "Savoir-faire spécifique" },
+                    { "id": "tools", "label": "Outils bureautiques / Logiciels", "type": "textarea", "required": "optional", "certainty": "inferred", "source": "Outils bureautiques / Logiciels" },
+                    { "id": "soft_skills", "label": "Savoir être", "type": "textarea", "required": "optional", "certainty": "inferred", "source": "Savoir être" }
+                ]
+            },
+            {
+                "id": "remuneration",
+                "title": "Rémunération",
+                "fields": [
+                    { "id": "fixed_salary", "label": "Salaire fixe", "type": "money", "required": "required", "certainty": "inferred", "source": "Salaire fixe :" },
+                    { "id": "variable_salary", "label": "Salaire variable", "type": "money", "required": "optional", "certainty": "inferred", "source": "Salaire variable :" },
+                    {
+                        "id": "budgeted", "label": "Prévu au budget", "type": "boolean", "required": "optional",
+                        "certainty": "uncertain", "confirmed": true, "source": "Validation DAF … Prévu au budget : ☐",
+                        "help": "Case située dans le bloc DAF du document ; renseignée par le demandeur faute de modification possible pendant la signature."
+                    },
+                    { "id": "requester_name", "label": "Nom du demandeur", "type": "text", "required": "required", "certainty": "inferred", "source": "Nom du demandeur :" }
+                ]
+            }
+        ]
+    },
+    "workflow": {
+        "steps": [
+            { "id": "requester", "kind": "signature", "role_label": "Demandeur", "signer_source": "requester", "signer": null, "certainty": "explicit", "source": "Signature du demandeur :", "confirmed": true },
+            { "id": "director", "kind": "signature", "role_label": "Directeur", "signer_source": "designate", "signer": null, "certainty": "explicit", "source": "Validation Directeur Nom : / Signature Directeur :", "confirmed": true },
+            { "id": "drh", "kind": "signature", "role_label": "DRH", "signer_source": "preset", "signer": { "name": "Franck FANGUEIRO", "email": "drh@hackrh.local" }, "certainty": "explicit", "source": "Validation DRH Franck FANGUEIRO / Signature DRH :", "confirmed": true },
+            { "id": "daf", "kind": "signature", "role_label": "DAF", "signer_source": "preset", "signer": { "name": "Christophe MAISONNEUVE", "email": "daf@hackrh.local" }, "certainty": "explicit", "source": "Validation DAF Christophe MAISONNEUVE / Signature DAF :", "confirmed": true }
+        ]
+    }
+}

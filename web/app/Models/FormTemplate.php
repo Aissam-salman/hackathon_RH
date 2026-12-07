@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\TemplateVersionStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class FormTemplate extends Model
+{
+    protected $fillable = ['name', 'slug', 'description', 'created_by'];
+
+    public function versions(): HasMany
+    {
+        return $this->hasMany(TemplateVersion::class)->orderBy('number');
+    }
+
+    /** The version new dossiers are created from. */
+    public function publishedVersion(): HasOne
+    {
+        return $this->hasOne(TemplateVersion::class)
+            ->where('status', TemplateVersionStatus::Published)
+            ->latestOfMany('number');
+    }
+
+    public function nextVersionNumber(): int
+    {
+        return (int) $this->versions()->max('number') + 1;
+    }
+}
