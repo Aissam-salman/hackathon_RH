@@ -1,5 +1,5 @@
 // Mirrors app/Forms/Condition.php and the visibility pass of app/Forms/RulesBuilder.php.
-import type { Condition, Field, FormSchema, FormValues } from '@/types/form-dsl';
+import type { Condition, Field, FormSchema, FormValues, Workflow } from '@/types/form-dsl';
 
 const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
 
@@ -46,4 +46,50 @@ export function visibleFieldIds(schema: FormSchema, data: FormValues): Set<strin
     }
 
     return visible;
+}
+
+/** Mirrors App\Forms\FormSchema::publicationBlockers() for live feedback while editing. */
+export function publicationBlockers(schema: FormSchema, workflow: Workflow): string[] {
+    const blockers: string[] = [];
+    const seen = new Set<string>();
+
+    if (schema.sections.length === 0) blockers.push('Le formulaire ne contient aucune section.');
+
+    for (const field of schemaFields(schema)) {
+        const label = field.label || field.id;
+        if (!/^[a-z][a-z0-9_]*$/.test(field.id)) blockers.push(`Identifiant de champ invalide : « ${label} ».`);
+        if (seen.has(field.id)) blockers.push(`Identifiant de champ en double : ${field.id}.`);
+        if (field.type === 'choice' && (field.options ?? []).length === 0) blockers.push(`Le choix « ${label} » n'a aucune option.`);
+        if (field.type === 'table' && (field.columns ?? []).length === 0) blockers.push(`Le tableau « ${label} » n'a aucune colonne.`);
+        for (const ref of referencedFields(field.visible_if)) {
+            if (!seen.has(ref)) blockers.push(`La condition de « ${label} » référence « ${ref} », qui n'est pas déclaré avant lui.`);
+        }
+        seen.add(field.id);
+
+        if (field.required === 'unknown') blockers.push(`« ${label} » : préciser s'il est obligatoire ou facultatif.`);
+        if (field.type === 'choice' && typeof field.multiple !== 'boolean')
+            blockers.push(`« ${label} » : préciser si le choix est unique ou multiple.`);
+        if (field.certainty === 'uncertain' && !field.confirmed) blockers.push(`« ${label} » : élément incertain à confirmer.`);
+    }
+
+    if (workflow.steps.length === 0) blockers.push('Le circuit ne contient aucune étape.');
+    workflow.steps.forEach((step, i) => {
+        const label = step.role_label || `Étape ${i + 1}`;
+        if (step.kind !== 'signature' && step.kind !== 'approval')
+            blockers.push(`${label} : préciser s'il s'agit d'une signature ou d'une validation.`);
+        if (!step.confirmed) blockers.push(`${label} : étape, ordre et destinataire à confirmer.`);
+        if (step.signer_source === 'preset' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(step.signer?.email ?? '')) {
+            blockers.push(`${label} : adresse e-mail du signataire manquante ou invalide.`);
+        }
+    });
+
+    return blockers;
+}
+
+export function referencedFields(condition: Condition | null | undefined): string[] {
+    if (!condition) return [];
+    if ('all' in condition) return condition.all.flatMap(referencedFields);
+    if ('any' in condition) return condition.any.flatMap(referencedFields);
+    if ('not' in condition) return referencedFields(condition.not);
+    return [condition.field];
 }

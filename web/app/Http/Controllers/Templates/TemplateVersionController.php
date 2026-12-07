@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers\Templates;
+
+use App\Audit\AuditLog;
+use App\Enums\TemplateVersionStatus;
+use App\Forms\FormSchema;
+use App\Http\Controllers\Controller;
+use App\Models\Contact;
+use App\Models\TemplateVersion;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use LogicException;
+
+/** Review, correct and publish a template version (CDC 4.3, 4.4). */
+class TemplateVersionController extends Controller
+{
+    public function edit(TemplateVersion $version): Response|RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        $version->load('template', 'sourceDocument');
+
+        return Inertia::render('templates/edit', [
+            'template' => ['id' => $version->template->id, 'name' => $version->template->name],
+            'version' => [
+                'id' => $version->id,
+                'number' => $version->number,
+                'status' => $version->status->value,
+                'schema' => $version->schema,
+                'workflow' => $version->workflow,
+                'validator_id' => $version->validator_id,
+                'notes' => $version->analysis['notes'] ?? [],
+                'model' => $version->analysis['model'] ?? null,
+                'published_at' => $version->published_at?->toIso8601String(),
+            ],
+            'blockers' => $version->publicationBlockers(),
+            'source' => $version->sourceDocument ? [
+                'name' => $version->sourceDocument->original_name,
+                'text' => $version->sourceDocument->extracted_html,
+            ] : null,
+            'contacts' => Contact::orderBy('name')->get(['id', 'name', 'email', 'job_title']),
+            'validators' => User::role(['admin', 'rh', 'validator'])->orderBy('name')->get(['id', 'name', 'email']),
+            'has_draft' => $version->template->versions()->where('status', TemplateVersionStatus::Draft)->value('id'),
+        ]);
+    }
+
+    public function update(Request $request, TemplateVersion $version): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        if ($version->status !== TemplateVersionStatus::Draft) {
+            throw ValidationException::withMessages(['version' => 'Une version publiée ne peut pas être modifiée : créez une nouvelle version.']);
+        }
+
+        $validated = $request->validate([
+            'schema' => ['required', 'array'],
+            'schema.title' => ['required', 'string', 'max:255'],
+            'schema.sections' => ['array'],
+            'workflow' => ['required', 'array'],
+            'workflow.steps' => ['array'],
+            'validator_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
+        ]);
+
+        $schema = ['version' => 1, ...$validated['schema'], 'sections' => array_values($validated['schema']['sections'] ?? [])];
+        $workflow = ['steps' => array_values($validated['workflow']['steps'] ?? [])];
+
+        $version->update(['schema' => $schema, 'workflow' => $workflow, 'validator_id' => $validated['validator_id'] ?? null]);
+        $version->template->update(['name' => $schema['title']]);
+
+        $structural = FormSchema::structuralErrors($schema);
+
+        return back()->with('success', $structural ? 'Brouillon enregistré, mais la structure contient des erreurs.' : 'Brouillon enregistré.');
+    }
+
+    public function publish(Request $request, TemplateVersion $version): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        try {
+            $version->publish($request->user());
+        } catch (LogicException) {
+            throw ValidationException::withMessages(['publish' => 'Publication impossible : des éléments restent à confirmer.']);
+        }
+
+        AuditLog::record('template.published', null, $request->user(), ['template_version_id' => $version->id, 'number' => $version->number]);
+
+        return to_route('templates.index')->with('success', "« {$version->template->name} » version {$version->number} est publiée.");
+    }
+
+    /** Opens a new draft from a published version; existing dossiers keep their version. */
+    public function duplicate(Request $request, TemplateVersion $version): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        $existing = $version->template->versions()->where('status', TemplateVersionStatus::Draft)->first();
+        $draft = $existing ?? $version->duplicateAsDraft($request->user());
+
+        return to_route('versions.edit', $draft);
+    }
+}

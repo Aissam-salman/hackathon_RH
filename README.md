@@ -68,6 +68,17 @@ sail composer require <package>
 sail npm install <package>
 ```
 
+## LLM (Word import)
+
+Importing a Word template calls an LLM through [OpenRouter](https://openrouter.ai). Set in `web/.env`:
+
+```
+OPENROUTER_API_KEY=sk-or-...
+OPENROUTER_MODEL=anthropic/claude-opus-5.5   # default; any model with structured outputs (json_schema) works
+```
+
+Only blank templates are sent to the LLM, never filled-in HR data. Without a key, imports fail with a clear message and can be retried later from the import page.
+
 ## Demo accounts
 
 All passwords: `password`
@@ -78,6 +89,7 @@ All passwords: `password`
 | rh@hackrh.local | `rh` — HR manager, edits templates and follows files |
 | validator@hackrh.local | `validator` — approves submitted forms before signing |
 | requester@hackrh.local | `requester` — fills and submits forms |
+| paul.martin@, sophie.bernard@, karim.haddad@hackrh.local | `requester` — demo employees |
 
 Signers have no account: they act through a personal tokenized link received by email.
 

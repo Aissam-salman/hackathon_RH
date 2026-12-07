@@ -4,7 +4,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, ClipboardCheck, FilePlus2, Folder, FolderOpen, LayoutGrid } from 'lucide-react';
+import { BookOpen, ClipboardCheck, FilePlus2, Folder, FolderOpen, LayoutGrid, LibraryBig } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -39,8 +39,12 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const { nav } = usePage<{ nav: { reviews: boolean } }>().props;
-    const items: NavItem[] = nav?.reviews ? [...mainNavItems, { title: 'À valider', url: '/reviews', icon: ClipboardCheck }] : mainNavItems;
+    const { nav } = usePage<{ nav: { reviews: boolean; templates: boolean } }>().props;
+    const items: NavItem[] = [
+        ...mainNavItems,
+        ...(nav?.reviews ? [{ title: 'À valider', url: '/reviews', icon: ClipboardCheck }] : []),
+        ...(nav?.templates ? [{ title: 'Modèles', url: '/templates', icon: LibraryBig }] : []),
+    ];
 
     return (
         <Sidebar collapsible="icon" variant="inset">

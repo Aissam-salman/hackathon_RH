@@ -7,6 +7,8 @@ use App\Http\Controllers\Dossiers\DossierController;
 use App\Http\Controllers\Dossiers\FormCatalogController;
 use App\Http\Controllers\Dossiers\ReviewController;
 use App\Http\Controllers\Signing\SignController;
+use App\Http\Controllers\Templates\TemplateController;
+use App\Http\Controllers\Templates\TemplateVersionController;
 use App\Http\Middleware\SigningHeaders;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -35,6 +37,15 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('reviews', [ReviewController::class, 'index'])->name('reviews.index');
     Route::post('dossiers/{dossier}/review', [ReviewController::class, 'store'])->name('reviews.store');
+
+    Route::get('templates', [TemplateController::class, 'index'])->name('templates.index');
+    Route::post('templates/import', [TemplateController::class, 'import'])->name('templates.import');
+    Route::get('imports/{document}', [TemplateController::class, 'showImport'])->name('imports.show');
+    Route::post('imports/{document}/reanalyze', [TemplateController::class, 'reanalyze'])->name('imports.reanalyze');
+    Route::get('versions/{version}/edit', [TemplateVersionController::class, 'edit'])->name('versions.edit');
+    Route::put('versions/{version}', [TemplateVersionController::class, 'update'])->name('versions.update');
+    Route::post('versions/{version}/publish', [TemplateVersionController::class, 'publish'])->name('versions.publish');
+    Route::post('versions/{version}/duplicate', [TemplateVersionController::class, 'duplicate'])->name('versions.duplicate');
 
     Route::post('dossiers/{dossier}/attachments', [AttachmentController::class, 'store'])->name('attachments.store');
     Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
