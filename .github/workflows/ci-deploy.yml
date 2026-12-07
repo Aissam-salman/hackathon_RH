@@ -156,9 +156,12 @@ jobs:
 
       - name: Smoke test
         env:
+          APP_URL: ${{ vars.APP_URL }}
           ADDRESS: ${{ secrets.VPS_ADDRESS }}
         run: |
-          URL="https://${ADDRESS//./-}.sslip.io/up"
+          # APP_URL repository variable, else the sslip.io name of the server IP.
+          BASE="${APP_URL:-https://${ADDRESS//./-}.sslip.io}"
+          URL="${BASE%/}/up"
           for i in $(seq 1 30); do
             if curl -fsS -o /dev/null "$URL"; then echo "✅ $URL is up"; exit 0; fi
             sleep 10

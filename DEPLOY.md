@@ -9,9 +9,9 @@ Toute l'application tourne avec Docker sur un seul serveur : l'app (FrankenPHP, 
 - Ubuntu 24.04, accès SSH par clé.
 - Ports ouverts : **22, 80, 443** (pare-feu du fournisseur).
 
-Pas besoin de nom de domaine : avec l'IP du serveur, `sslip.io` en fournit un gratuitement.
-Exemple pour l'IP `203.0.113.10` : `203-0-113-10.sslip.io` (l'app) et `mail.203-0-113-10.sslip.io` (Mailpit).
-Les certificats HTTPS sont obtenus automatiquement.
+Adresse du site : un nom de domaine, un **nom DNS Azure** (`xxx.region.cloudapp.azure.com`, gratuit, réglé sur l'IP publique)
+ou, à défaut, `sslip.io` avec l'IP du serveur (`203-0-113-10.sslip.io`). Les certificats HTTPS sont obtenus automatiquement.
+La boîte mail de démo (Mailpit) est servie sur la même adresse, sous `/mailpit`.
 
 ## 2. Installation (une fois)
 
@@ -43,17 +43,24 @@ Valeurs à remplir dans `.env` :
 
 | Variable | Exemple |
 |---|---|
-| `SERVER_NAME` | `203-0-113-10.sslip.io` |
-| `APP_URL` | `https://203-0-113-10.sslip.io` |
+| `SERVER_NAME` | `stel-rh.polandcentral.cloudapp.azure.com` |
+| `APP_URL` | `https://stel-rh.polandcentral.cloudapp.azure.com` |
 | `DEMO_PASSWORD` | un mot de passe solide, communiqué aux participants |
 | `DB_PASSWORD` | un mot de passe aléatoire |
 | `MAILPIT_UI_AUTH` | `demo:un-autre-mot-de-passe` (accès à la boîte mail) |
 | `OPENROUTER_API_KEY` | votre clé OpenRouter |
 
+## Déploiement automatique (GitHub Actions)
+
+Chaque push sur une branche `release/**` (ex. `release/v0.1`) : tests → image Docker poussée sur `ghcr.io` → déploiement SSH
+sur le serveur → vérification que le site répond. Secrets du dépôt : `SSH_PRIVATE_KEY`, `SSH_USER`, `VPS_ADDRESS`,
+`KNOWN_HOSTS` et `PROD_ENV` (le contenu complet du `.env` de production). Variable du dépôt : `APP_URL`.
+Sur le serveur, il suffit que Docker soit installé et que l'utilisateur SSH fasse partie du groupe `docker`.
+
 ## 3. Pendant la démo
 
 - Application : `https://<SERVER_NAME>`. Comptes : `rh1@hackrh.local`, `salarie1@` … `salarie4@`, `validateur1@`, `admin1@` (mot de passe `DEMO_PASSWORD`).
-- **Boîte mail commune** : `https://mail.<SERVER_NAME>` (identifiants de `MAILPIT_UI_AUTH`). Tous les e-mails
+- **Boîte mail commune** : `https://<SERVER_NAME>/mailpit` (identifiants de `MAILPIT_UI_AUTH`). Tous les e-mails
   (invitations à remplir, liens de signature, notifications) y arrivent ; aucun e-mail réel n'est envoyé.
 - L'inscription libre est fermée (`ALLOW_REGISTRATION=false`).
 

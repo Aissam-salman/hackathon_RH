@@ -54,6 +54,8 @@ services:
         environment:
             # Web mailbox protected by a login (user:password).
             MP_UI_AUTH: '${MAILPIT_UI_AUTH}'
+            # Served by the app's web server under https://<SERVER_NAME>/mailpit
+            MP_WEBROOT: mailpit
             MP_MAX_MESSAGES: 2000
 
 volumes:
