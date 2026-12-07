@@ -26,7 +26,7 @@ class OpenRouterClient
     /**
      * @param  array<string, mixed>  $schema
      * @param  (callable(string $content, int $reasoningChars): void)|null  $onProgress  called while the answer streams in
-     * @param  list<string>  $images  PNG binaries sent along with the text (form screenshots)
+     * @param  list<string>  $images  PNG or JPEG binaries sent along with the text (form screenshots)
      * @return array<string, mixed>
      */
     public function json(string $system, string $user, string $schemaName, array $schema, ?callable $onProgress = null, array $images = []): array
@@ -35,7 +35,7 @@ class OpenRouterClient
             ['type' => 'text', 'text' => $user],
             ...array_map(fn (string $png) => [
                 'type' => 'image_url',
-                'image_url' => ['url' => 'data:image/png;base64,'.base64_encode($png)],
+                'image_url' => ['url' => 'data:'.(str_starts_with($png, "\xFF\xD8") ? 'image/jpeg' : 'image/png').';base64,'.base64_encode($png)],
             ], $images),
         ];
 
@@ -53,6 +53,8 @@ class OpenRouterClient
                     'model' => $this->model(),
                     // Large enough for a full form proposal; truncated answers drop fields.
                     'max_tokens' => 32000,
+                    // Less hidden "thinking" = fewer tokens and faster answers (OPENROUTER_REASONING: low|medium|high|none).
+                    ...$this->reasoning(),
                     'messages' => [
                         ['role' => 'system', 'content' => $system],
                         ['role' => 'user', 'content' => $userContent],
@@ -88,6 +90,18 @@ class OpenRouterClient
         }
 
         return $decoded;
+    }
+
+    /** @return array<string, mixed> */
+    private function reasoning(): array
+    {
+        $effort = config('services.openrouter.reasoning');
+
+        return match ($effort) {
+            null, '' => [],
+            'none' => ['reasoning' => ['enabled' => false]],
+            default => ['reasoning' => ['effort' => $effort, 'exclude' => true]],
+        };
     }
 
     /**

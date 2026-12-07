@@ -54,7 +54,7 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
     // Keep running analyses up to date on this page.
     useEffect(() => {
         if (!running) return;
-        const timer = window.setInterval(() => router.reload({ only: ['imports', 'templates'] }), 3000);
+        const timer = window.setInterval(() => router.reload({ only: ['imports', 'templates'] }), 4000);
         return () => window.clearInterval(timer);
     }, [running]);
 

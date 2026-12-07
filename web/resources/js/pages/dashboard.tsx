@@ -67,7 +67,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
     // Refresh while an analysis is running so progress and the to-do list stay current.
     useEffect(() => {
         if (!live) return;
-        const timer = window.setInterval(() => router.reload({ only: ['live', 'kpis', 'todo', 'in_signature', 'activity', 'nav'] }), 3000);
+        const timer = window.setInterval(() => router.reload({ only: ['live', 'kpis', 'todo', 'in_signature', 'activity', 'nav'] }), 5000);
         return () => window.clearInterval(timer);
     }, [live]);
 

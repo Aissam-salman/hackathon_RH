@@ -11,9 +11,12 @@ x-app: &app
     volumes:
         - storage:/app/storage/app
     depends_on:
-        - pgsql
-        - gotenberg
-        - mailpit
+        pgsql:
+            condition: service_healthy
+        gotenberg:
+            condition: service_started
+        mailpit:
+            condition: service_started
 
 services:
     app:
@@ -31,12 +34,19 @@ services:
 
     queue:
         <<: *app
-        # Two workers: two Word analyses in parallel; also sends the e-mails.
-        command: ['sh', '-c', 'php artisan queue:work --tries=1 --timeout=900 --sleep=1 & php artisan queue:work --tries=1 --timeout=900 --sleep=1 & wait']
+        # Two workers: two Word analyses in parallel; also sends the e-mails. They poll the queue every 3 s.
+        command: ['sh', '-c', 'php artisan queue:work --tries=1 --timeout=900 --sleep=3 & php artisan queue:work --tries=1 --timeout=900 --sleep=3 & wait']
+        # No web server in this container: the image's HTTP health check does not apply.
+        healthcheck:
+            disable: true
 
     pgsql:
         image: 'postgres:18-alpine'
         restart: unless-stopped
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}']
+            interval: 5s
+            retries: 20
         environment:
             POSTGRES_DB: '${DB_DATABASE}'
             POSTGRES_USER: '${DB_USERNAME}'
@@ -47,6 +57,13 @@ services:
     gotenberg:
         image: 'gotenberg/gotenberg:8'
         restart: unless-stopped
+        # Engines start on demand and are recycled regularly to keep memory low.
+        command:
+            - gotenberg
+            - --chromium-restart-after=20
+            - --libreoffice-restart-after=10
+            - --api-timeout=60s
+        mem_limit: 1g
 
     mailpit:
         image: 'axllent/mailpit:latest'

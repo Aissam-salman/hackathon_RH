@@ -9,8 +9,7 @@ if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
 fi
 
 php artisan storage:link >/dev/null 2>&1 || true
+# Configuration depends on the server's .env: cached at start (routes and views are cached in the image).
 php artisan config:cache
-php artisan route:cache
-php artisan view:cache
 
 exec "$@"

@@ -46,7 +46,7 @@ export default function DossierShow({
 
     // Live updates while the dossier is moving: signatures, validation and history appear without reloading.
     const live = !['completed', 'signature_refused', 'cancelled'].includes(dossier.state.name);
-    const { start, stop } = usePoll(4000, { only: ['dossier', 'steps', 'reviews', 'snapshot', 'history', 'can'] }, { autoStart: false });
+    const { start, stop } = usePoll(6000, { only: ['dossier', 'steps', 'reviews', 'snapshot', 'history', 'can'] }, { autoStart: false });
     useEffect(() => {
         if (live) start();
         else stop();

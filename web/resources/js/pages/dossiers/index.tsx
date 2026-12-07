@@ -40,7 +40,7 @@ const filters: { key: Filter; label: string; match: (d: DossierRow) => boolean }
 
 export default function DossiersIndex({ dossiers, is_hr }: { dossiers: DossierRow[]; is_hr: boolean }) {
     // Keep the list current without reloading the page.
-    usePoll(8000, { only: ['dossiers'] });
+    usePoll(15000, { only: ['dossiers'] });
     const initial = (new URLSearchParams(window.location.search).get('filtre') as Filter | null) ?? 'en-cours';
     const [filter, setFilter] = useState<Filter>(filters.some((f) => f.key === initial) ? initial : 'en-cours');
     const title = is_hr ? 'Processus en cours' : 'Mes dossiers';

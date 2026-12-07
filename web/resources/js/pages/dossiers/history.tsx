@@ -22,7 +22,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Historique', href: '/historique
 /** Every fully signed form, with its final PDF one click away. */
 export default function History({ dossiers }: { dossiers: SignedDossier[] }) {
     // Keep the list current without reloading the page.
-    usePoll(15000, { only: ['dossiers'] });
+    usePoll(60000, { only: ['dossiers'] });
     const [search, setSearch] = useState('');
     const rows = useMemo(() => {
         const q = search.trim().toLowerCase();

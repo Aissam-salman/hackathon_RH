@@ -84,18 +84,14 @@ jobs:
           php artisan key:generate
           php artisan test
 
-  deploy:
-    name: Deploy to the demo server
-    needs: ci
+  image:
+    name: Build the production image
+    # Runs in parallel with the tests to save time; only for release branches.
     if: ${{ github.event_name == 'push' && startsWith(github.ref_name, 'release/') }}
     runs-on: ubuntu-latest
-    environment: production
     permissions:
       contents: read
       packages: write
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
 
@@ -123,6 +119,24 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  deploy:
+    name: Deploy to the demo server
+    needs: [ci, image]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref_name, 'release/') }}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/stelogy-rh" >> "$GITHUB_ENV"
+
       - name: SSH setup
         env:
           PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -149,9 +163,10 @@ jobs:
           $SSH "cd ~/stelogy-rh \
             && echo '$GHCR_TOKEN' | docker login ghcr.io -u '$GHCR_USER' --password-stdin \
             && export APP_IMAGE='$IMAGE:${{ github.sha }}' \
-            && docker compose -f compose.prod.yaml pull \
-            && docker compose -f compose.prod.yaml up -d --no-build --remove-orphans \
+            && docker compose -f compose.prod.yaml pull --quiet \
             && docker logout ghcr.io \
+            && { docker compose -f compose.prod.yaml up -d --no-build --remove-orphans --wait --wait-timeout 180 \
+                 || { docker compose -f compose.prod.yaml ps; docker compose -f compose.prod.yaml logs --tail 60 app queue; exit 1; }; } \
             && docker image prune -f"
 
       - name: Smoke test
@@ -162,8 +177,8 @@ jobs:
           # APP_URL repository variable, else the sslip.io name of the server IP.
           BASE="${APP_URL:-https://${ADDRESS//./-}.sslip.io}"
           URL="${BASE%/}/up"
-          for i in $(seq 1 30); do
+          for i in $(seq 1 12); do
             if curl -fsS -o /dev/null "$URL"; then echo "✅ $URL is up"; exit 0; fi
-            sleep 10
+            sleep 5
           done
           echo "❌ $URL did not answer"; exit 1

@@ -38,6 +38,7 @@ class TemplateAnalyzer
                 Storage::disk($document->disk)->put($document->pagePath($i + 1), $png);
             }
             $document->forceFill(['page_count' => count($pages)])->save();
+            $llmPages = array_map(fn (string $png) => $this->renderer->forLlm($png), $pages);
 
             // One LLM call per form detected in the document: shorter, complete answers, never merged.
             $chunks = DocxExtractor::splitForms($text);
@@ -82,7 +83,7 @@ class TemplateAnalyzer
                     'hr_form_proposal',
                     ProposalSchema::schema(),
                     $onProgress,
-                    $pages,
+                    $llmPages,
                 );
 
                 foreach (array_filter($proposal['forms'] ?? [], 'is_array') as $form) {

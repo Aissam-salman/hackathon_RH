@@ -23,7 +23,7 @@ export default function ImportShow({ document, proposals }: Props) {
     // When analysis runs on a queue worker, poll until it finishes.
     useEffect(() => {
         if (!running) return;
-        const timer = window.setInterval(() => router.reload({ only: ['document', 'proposals'] }), 1500);
+        const timer = window.setInterval(() => router.reload({ only: ['document', 'proposals'] }), 2000);
         return () => window.clearInterval(timer);
     }, [running]);
 

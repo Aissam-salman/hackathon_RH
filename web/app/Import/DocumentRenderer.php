@@ -17,6 +17,29 @@ class DocumentRenderer
     public const MAX_PAGES = 4;
 
     /**
+     * Lighter copy of a page for the LLM: grayscale JPEG, 900 px wide. Layout stays readable
+     * while the image costs far fewer tokens than the full-colour PNG shown in the review screen.
+     */
+    public function forLlm(string $png): string
+    {
+        try {
+            $image = new Imagick;
+            $image->readImageBlob($png);
+            if ($image->getImageWidth() > 900) {
+                $image->thumbnailImage(900, 0);
+            }
+            $image->transformImageColorspace(Imagick::COLORSPACE_GRAY);
+            $image->setImageFormat('jpeg');
+            $image->setImageCompressionQuality(70);
+            $image->stripImage();
+
+            return $image->getImageBlob();
+        } catch (Throwable) {
+            return $png;
+        }
+    }
+
+    /**
      * @return list<string> PNG binaries, one per page
      */
     public function render(string $docxPath, string $fileName = 'document.docx'): array

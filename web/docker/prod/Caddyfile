@@ -1,7 +1,5 @@
 {
 	frankenphp
-	# Let's Encrypt account e-mail (optional).
-	email {$ACME_EMAIL:}
 }
 
 # The application. SERVER_NAME is its host name (e.g. stel-rh.polandcentral.cloudapp.azure.com):

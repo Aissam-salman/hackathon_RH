@@ -37,7 +37,9 @@ WORKDIR /app
 COPY --from=vendor /app /app
 COPY --from=assets /app/public/build /app/public/build
 RUN rm -f public/hot && chmod +x /usr/local/bin/app-entrypoint \
-    && mkdir -p storage/framework/{cache,sessions,views} storage/logs bootstrap/cache
+    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    # Routes and compiled views do not depend on .env: cache them once here, not at every container start.
+    && php artisan route:cache && php artisan view:cache
 
 ENTRYPOINT ["app-entrypoint"]
 CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

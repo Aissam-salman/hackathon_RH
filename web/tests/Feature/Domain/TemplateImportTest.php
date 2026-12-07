@@ -386,7 +386,7 @@ class TemplateImportTest extends TestCase
 
             return is_array($content)
                 && $content[0]['type'] === 'text'
-                && count(array_filter($content, fn ($part) => $part['type'] === 'image_url' && str_starts_with($part['image_url']['url'], 'data:image/png;base64,'))) === 2;
+                && count(array_filter($content, fn ($part) => $part['type'] === 'image_url' && str_starts_with($part['image_url']['url'], 'data:image/jpeg;base64,'))) === 2;
         });
 
         $version = TemplateVersion::where('source_document_id', $document->id)->first();
