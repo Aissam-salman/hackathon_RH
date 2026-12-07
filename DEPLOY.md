@@ -5,8 +5,8 @@ Toute l'application tourne avec Docker sur un seul serveur : l'app (FrankenPHP, 
 
 ## 1. Le serveur
 
-- **Hetzner Cloud CX22** (2 vCPU, 4 Go, ~5 €/mois) ou **Oracle Cloud Always Free** (VM ARM Ampere).
-- Ubuntu 24.04, accès SSH par clé.
+- 2 vCPU / 4 Go de RAM suffisent (démo actuelle : VM Azure, Debian 12). Ex. Hetzner CX22 (~5 €/mois) ou Oracle Cloud Always Free.
+- Debian / Ubuntu, accès SSH par clé.
 - Ports ouverts : **22, 80, 443** (pare-feu du fournisseur).
 
 Adresse du site : un nom de domaine, un **nom DNS Azure** (`xxx.region.cloudapp.azure.com`, gratuit, réglé sur l'IP publique)
@@ -59,7 +59,7 @@ Sur le serveur, il suffit que Docker soit installé et que l'utilisateur SSH fas
 
 ## 3. Pendant la démo
 
-- Application : `https://<SERVER_NAME>`. Comptes : `rh1@hackrh.local`, `salarie1@` … `salarie4@`, `validateur1@`, `admin1@` (mot de passe `DEMO_PASSWORD`).
+- Application : `https://<SERVER_NAME>`. Comptes : `rh1@hackrh.local` (RH), `salarie1@hackrh.local` (salarié), `validateur1@hackrh.local`, `admin1@hackrh.local` (mot de passe `DEMO_PASSWORD`).
 - **Boîte mail commune** : `https://<SERVER_NAME>/mailpit` (identifiants de `MAILPIT_UI_AUTH`). Tous les e-mails
   (invitations à remplir, liens de signature, notifications) y arrivent ; aucun e-mail réel n'est envoyé.
 - L'inscription libre est fermée (`ALLOW_REGISTRATION=false`).
