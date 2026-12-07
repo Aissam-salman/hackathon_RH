@@ -12,7 +12,21 @@ import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { AlertCircle, ArchiveRestore, FileText, FileUp, LoaderCircle, MoreHorizontal, Pencil, Play, Send, User, Users } from 'lucide-react';
+import {
+    AlertCircle,
+    Archive,
+    ArchiveRestore,
+    ChevronDown,
+    FileText,
+    FileUp,
+    LoaderCircle,
+    MoreHorizontal,
+    Pencil,
+    Play,
+    Send,
+    User,
+    Users,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface TemplateRow {
@@ -26,6 +40,7 @@ interface TemplateRow {
     has_employee_step: boolean;
     filler: { mode: 'at_launch' | 'employee' | 'person'; user: { id: number; name: string } | null };
     self_service: boolean;
+    shelved: boolean;
 }
 
 interface ImportRow {
@@ -49,6 +64,9 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
     const input = useRef<HTMLInputElement>(null);
     const upload = useForm<{ documents: File[] }>({ documents: [] });
     const [launching, setLaunching] = useState<TemplateRow | null>(null);
+    const [showShelved, setShowShelved] = useState(false);
+    const active = templates.filter((t) => !t.shelved);
+    const shelved = templates.filter((t) => t.shelved);
     const running = imports.some((i) => i.status !== 'failed');
 
     // Keep running analyses up to date on this page.
@@ -131,7 +149,7 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                     </Link>
                 ))}
 
-                {templates.length === 0 && imports.length === 0 ? (
+                {active.length === 0 && imports.length === 0 ? (
                     <div className="text-muted-foreground flex flex-col items-center gap-3 rounded-lg border border-dashed py-16 text-center">
                         <FileText className="size-8" />
                         <p>Aucun modèle pour le moment.</p>
@@ -139,10 +157,32 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                     </div>
                 ) : (
                     <ul className="divide-y rounded-lg border">
-                        {templates.map((template) => (
+                        {active.map((template) => (
                             <TemplateItem key={template.id} template={template} onLaunch={() => setLaunching(template)} />
                         ))}
                     </ul>
+                )}
+
+                {shelved.length > 0 && (
+                    <div className="space-y-3">
+                        <button
+                            type="button"
+                            onClick={() => setShowShelved(!showShelved)}
+                            className="text-muted-foreground hover:text-foreground flex items-center gap-2 text-sm font-medium"
+                            aria-expanded={showShelved}
+                        >
+                            <Archive className="size-4" />
+                            Archivés ({shelved.length})
+                            <ChevronDown className={cn('size-4 transition-transform', showShelved && 'rotate-180')} />
+                        </button>
+                        {showShelved && (
+                            <ul className="divide-y rounded-lg border opacity-80">
+                                {shelved.map((template) => (
+                                    <TemplateItem key={template.id} template={template} onLaunch={() => setLaunching(template)} />
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                 )}
             </div>
 
@@ -224,6 +264,13 @@ function TemplateItem({ template, onLaunch }: { template: TemplateRow; onLaunch:
                         {ready && editVersion && (
                             <DropdownMenuItem asChild>
                                 <Link href={route('versions.edit', editVersion)}>Voir / modifier</Link>
+                            </DropdownMenuItem>
+                        )}
+                        {template.restorable && (
+                            <DropdownMenuItem
+                                onSelect={() => router.post(route('templates.shelve', template.id), { shelved: !template.shelved }, close)}
+                            >
+                                {template.shelved ? 'Sortir des archives' : 'Archiver'}
                             </DropdownMenuItem>
                         )}
                         {template.dossier_count > 0 ? (

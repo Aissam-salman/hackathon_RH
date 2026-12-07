@@ -46,6 +46,8 @@ return [
         'key' => env('OPENROUTER_API_KEY'),
         'model' => env('OPENROUTER_MODEL'),
         'reasoning' => env('OPENROUTER_REASONING', 'low'),
+        // Imports + re-analyses allowed per user and per hour (each one is a paid LLM call).
+        'per_hour' => (int) env('OPENROUTER_IMPORTS_PER_HOUR', 30),
         'base_url' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
     ],
 

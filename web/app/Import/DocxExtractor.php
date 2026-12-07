@@ -61,18 +61,37 @@ final class DocxExtractor
         return $chunks;
     }
 
+    /** Uncompressed size above which the document is refused (protects against zip bombs). */
+    public const MAX_XML_BYTES = 20 * 1024 * 1024;
+
     public function extract(string $path): string
     {
+        // Password-protected Word files and old .doc files are OLE containers, not zip archives.
+        if (@file_get_contents($path, false, null, 0, 8) === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
+            throw new InvalidDocument('Ce document est protégé par un mot de passe ou enregistré dans l\'ancien format .doc : ouvrez-le dans Word et enregistrez-le en .docx, sans mot de passe.');
+        }
+
         $zip = new ZipArchive;
         if ($zip->open($path) !== true) {
-            throw new InvalidDocument('Le fichier n\'est pas un document Word (.docx) lisible.');
+            throw new InvalidDocument('Le fichier est endommagé ou n\'est pas un document Word (.docx) : ouvrez-le dans Word, enregistrez-le à nouveau, puis réessayez.');
+        }
+
+        $stat = $zip->statName('word/document.xml');
+        if ($stat !== false && $stat['size'] > self::MAX_XML_BYTES) {
+            $zip->close();
+            throw new InvalidDocument('Le document est trop volumineux pour être analysé.');
         }
 
         $xml = $zip->getFromName('word/document.xml');
         $zip->close();
 
         if ($xml === false) {
-            throw new InvalidDocument('Le fichier ne contient pas de document Word (word/document.xml manquant).');
+            throw new InvalidDocument('Le fichier ne contient pas de document Word (word/document.xml manquant) : il est peut-être endommagé.');
+        }
+
+        // Word never writes a DOCTYPE: one here can only be an entity-expansion or XXE attempt.
+        if (stripos($xml, '<!DOCTYPE') !== false || stripos($xml, '<!ENTITY') !== false) {
+            throw new InvalidDocument('Le contenu du document Word est corrompu.');
         }
 
         $dom = new DOMDocument;

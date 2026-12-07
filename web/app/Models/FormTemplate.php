@@ -14,7 +14,7 @@ class FormTemplate extends Model
 
     protected function casts(): array
     {
-        return ['self_service' => 'boolean'];
+        return ['self_service' => 'boolean', 'shelved_at' => 'datetime'];
     }
 
     public function versions(): HasMany

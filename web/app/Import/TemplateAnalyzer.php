@@ -30,6 +30,10 @@ class TemplateAnalyzer
 
         try {
             $text = $document->extracted_html ?? $this->extractor->extract(Storage::disk($document->disk)->path($document->path));
+            // Nothing to read: say so instead of paying for an LLM call.
+            if (mb_strlen(trim(preg_replace('/\s+/u', ' ', $text))) < 15) {
+                throw new InvalidDocument('Le document est vide : aucun texte à analyser.');
+            }
 
             // Page screenshots give the model the visual layout (answer areas, checkbox groups, grids).
             $document->forceFill(['stage' => 'Capture du document'])->save();

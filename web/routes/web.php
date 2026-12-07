@@ -48,13 +48,15 @@ Route::middleware(['auth'])->group(function () {
     Route::post('annuaire', [ContactController::class, 'store'])->name('contacts.store');
     Route::put('annuaire/{contact}', [ContactController::class, 'update'])->name('contacts.update');
     Route::delete('annuaire/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy');
-    Route::post('templates/import', [TemplateController::class, 'import'])->name('templates.import');
+    Route::post('templates/import', [TemplateController::class, 'import'])->middleware('throttle:llm')->name('templates.import');
     Route::delete('templates/{template}', [TemplateController::class, 'destroy'])->name('templates.destroy');
     Route::post('templates/{template}/self-service', [TemplateController::class, 'selfService'])->name('templates.self-service');
     Route::post('templates/{template}/archive', [TemplateController::class, 'archive'])->name('templates.archive');
     Route::post('templates/{template}/restore', [TemplateController::class, 'restore'])->name('templates.restore');
+    Route::post('templates/{template}/shelve', [TemplateController::class, 'shelve'])->name('templates.shelve');
     Route::get('imports/{document}', [TemplateController::class, 'showImport'])->name('imports.show');
-    Route::post('imports/{document}/reanalyze', [TemplateController::class, 'reanalyze'])->name('imports.reanalyze');
+    Route::post('imports/{document}/reanalyze', [TemplateController::class, 'reanalyze'])->middleware('throttle:llm')->name('imports.reanalyze');
+    Route::delete('imports/{document}', [TemplateController::class, 'cancelImport'])->name('imports.cancel');
     Route::get('versions/{version}/edit', [TemplateVersionController::class, 'edit'])->name('versions.edit');
     Route::get('versions/{version}/pages/{page}', [TemplateVersionController::class, 'page'])->whereNumber('page')->name('versions.page');
     Route::put('versions/{version}', [TemplateVersionController::class, 'update'])->name('versions.update');

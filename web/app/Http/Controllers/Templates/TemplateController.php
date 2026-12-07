@@ -13,7 +13,9 @@ use App\Models\TemplateVersion;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -42,6 +44,7 @@ class TemplateController extends Controller
                 ->contains('signer_source', 'employee'),
             'filler' => self::filler($template->versions->firstWhere('status', TemplateVersionStatus::Published)?->workflow ?? []),
             'self_service' => $template->self_service,
+            'shelved' => $template->shelved_at !== null,
             'versions' => $template->versions->map(fn (TemplateVersion $v) => [
                 'id' => $v->id,
                 'number' => $v->number,
@@ -83,6 +86,8 @@ class TemplateController extends Controller
             'documents' => ['required_without:document', 'array', 'max:10'],
             'documents.*' => $docx,
             'document' => ['required_without:documents', ...$docx],
+            // "Changer de document" on an import page: the new file replaces that import.
+            'replaces' => ['nullable', 'integer', 'exists:source_documents,id'],
         ], [
             'documents.*.mimes' => 'Seuls les fichiers Word .docx sont pris en charge : « :input » n\'en est pas un.',
             'documents.*.mimetypes' => 'Seuls les fichiers Word .docx sont pris en charge.',
@@ -108,6 +113,12 @@ class TemplateController extends Controller
                 'stage' => 'En file d\'attente',
             ]);
             AnalyzeSourceDocument::dispatch($document->id);
+        }
+
+        if ($replaced = SourceDocument::find($request->integer('replaces'))) {
+            if ($this->cancellable($replaced) === null) {
+                $this->discard($replaced, $request->user());
+            }
         }
 
         // One file: follow its analysis. Several: the template list shows every analysis in progress.
@@ -207,6 +218,21 @@ class TemplateController extends Controller
         return back()->with('success', "« {$template->name} » n'est plus proposé pour de nouveaux dossiers.");
     }
 
+    /** Moves a retired template to "Archivés" (or back): only tidies the list, nothing is deleted. */
+    public function shelve(Request $request, FormTemplate $template): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        $shelve = $request->validate(['shelved' => ['required', 'boolean']])['shelved'];
+        if ($shelve && $template->versions()->where('status', TemplateVersionStatus::Published)->exists()) {
+            throw ValidationException::withMessages(['template' => 'Retirez d\'abord ce modèle avant de l\'archiver.']);
+        }
+        $template->forceFill(['shelved_at' => $shelve ? now() : null])->save();
+        AuditLog::record($shelve ? 'template.shelved' : 'template.unshelved', null, $request->user(), ['template_id' => $template->id]);
+
+        return back()->with('success', $shelve ? "« {$template->name} » a été archivé." : "« {$template->name} » est de retour dans la liste.");
+    }
+
     /** Puts the last published version back in the catalog. */
     public function restore(Request $request, FormTemplate $template): RedirectResponse
     {
@@ -215,9 +241,57 @@ class TemplateController extends Controller
         abort_if($template->versions()->where('status', TemplateVersionStatus::Published)->exists(), 409);
         $last = $template->versions()->where('status', TemplateVersionStatus::Archived)->whereNotNull('published_at')->reorder('number', 'desc')->firstOrFail();
         $last->update(['status' => TemplateVersionStatus::Published]);
+        $template->forceFill(['shelved_at' => null])->save();
         AuditLog::record('template.restored', null, $request->user(), ['template_id' => $template->id, 'number' => $last->number]);
 
         return back()->with('success', "« {$template->name} » est de nouveau proposé.");
+    }
+
+    /**
+     * Wrong file (not a form, wrong version…): drops the import and the drafts it produced.
+     * Published or used templates are never touched.
+     */
+    public function cancelImport(Request $request, SourceDocument $document): RedirectResponse
+    {
+        Gate::authorize('manage-templates');
+
+        if ($reason = $this->cancellable($document)) {
+            throw ValidationException::withMessages(['import' => $reason]);
+        }
+
+        $this->discard($document, $request->user());
+
+        return to_route('templates.index')->with('success', "L'import de « {$document->original_name} » a été annulé.");
+    }
+
+    /** Why this import cannot be dropped, or null when it can. */
+    private function cancellable(SourceDocument $document): ?string
+    {
+        if ($document->status === 'analyzing') {
+            return "L'analyse est en cours : vous pourrez annuler dès qu'elle sera terminée.";
+        }
+        $kept = $document->versions()->where(fn ($q) => $q->where('status', '!=', TemplateVersionStatus::Draft)->orWhereHas('dossiers'))->exists();
+
+        return $kept ? 'Un formulaire issu de ce document est déjà publié : retirez-le depuis la page Modèles.' : null;
+    }
+
+    private function discard(SourceDocument $document, User $user): void
+    {
+        DB::transaction(function () use ($document, $user) {
+            foreach ($document->versions()->with('template')->get() as $version) {
+                $template = $version->template;
+                $version->delete();
+                // A template created by this import has nothing else: remove it too.
+                if ($template->versions()->doesntExist()) {
+                    $template->delete();
+                }
+            }
+            AuditLog::record('import.cancelled', null, $user, ['source_document_id' => $document->id, 'name' => $document->original_name]);
+            $document->delete();
+        });
+
+        $files = [$document->path, ...array_map(fn (int $page) => $document->pagePath($page), range(1, max(1, (int) $document->page_count)))];
+        Storage::disk($document->disk)->delete($files);
     }
 
     public function reanalyze(SourceDocument $document): RedirectResponse
