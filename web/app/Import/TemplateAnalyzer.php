@@ -55,10 +55,12 @@ class TemplateAnalyzer
                     $ratio = min(0.97, mb_strlen($content) / $expectedChars);
                     $document->forceFill([
                         'progress' => (int) round($from + $span * $ratio),
-                        'stage' => $label.($content === '' ? ($reasoning > 0 ? 'le modèle étudie le document' : 'envoi au modèle') : 'rédaction de la proposition'),
+                        'stage' => $label.($content === '' ? ($reasoning > 0 ? "l'IA étudie le document" : "envoi à l'IA") : "l'IA rédige la proposition"),
                         // Only fields carry a "required" key in the proposal schema.
                         'fields_detected' => $fieldsBefore + substr_count($content, '"required"'),
-                    ])->save();
+                    ]);
+                    // Heartbeat: keep updated_at fresh even while the model thinks silently (see failStale()).
+                    $document->isDirty() ? $document->save() : $document->touch();
                 };
 
                 $context = count($chunks) > 1

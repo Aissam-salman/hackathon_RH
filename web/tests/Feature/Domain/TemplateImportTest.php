@@ -6,6 +6,7 @@ use App\Enums\TemplateVersionStatus;
 use App\Import\DocxExtractor;
 use App\Import\InvalidDocument;
 use App\Import\ProposalNormalizer;
+use App\Jobs\AnalyzeSourceDocument;
 use App\Models\FormTemplate;
 use App\Models\SourceDocument;
 use App\Models\TemplateVersion;
@@ -304,5 +305,51 @@ class TemplateImportTest extends TestCase
 
         $this->post(route('versions.duplicate', $version))->assertRedirect();
         $this->assertSame(2, (int) FormTemplate::find($version->form_template_id)->versions()->max('number'));
+    }
+
+    private function runningImport(int $secondsSinceLastUpdate): SourceDocument
+    {
+        $document = SourceDocument::create([
+            'original_name' => 'x.docx', 'disk' => 'local', 'path' => 'x.docx', 'mime_type' => 'application/zip',
+            'size' => 1, 'sha256' => str_repeat('0', 64), 'uploaded_by' => $this->hr->id,
+            'status' => 'analyzing', 'progress' => 49, 'started_at' => now()->subMinutes(10),
+        ]);
+        SourceDocument::whereKey($document->id)->update(['updated_at' => now()->subSeconds($secondsSinceLastUpdate)]);
+
+        return $document;
+    }
+
+    public function test_an_analysis_that_stopped_reporting_is_shown_as_interrupted(): void
+    {
+        $stale = $this->runningImport(SourceDocument::STALE_AFTER_SECONDS + 30);
+        $alive = $this->runningImport(5);
+
+        $this->actingAs($this->hr)->get(route('imports.show', $stale))->assertInertia(fn (Assert $page) => $page
+            ->where('document.status', 'failed')
+            ->where('document.error', SourceDocument::INTERRUPTED));
+
+        $this->assertSame('analyzing', $alive->fresh()->status);
+    }
+
+    public function test_a_crashed_job_marks_the_import_as_failed(): void
+    {
+        $document = $this->runningImport(5);
+
+        (new AnalyzeSourceDocument($document->id))->failed(new \RuntimeException('killed'));
+
+        $this->assertSame('failed', $document->fresh()->status);
+        $this->assertSame(SourceDocument::INTERRUPTED, $document->fresh()->error);
+    }
+
+    public function test_the_dashboard_refreshes_itself_while_an_analysis_runs(): void
+    {
+        $document = $this->runningImport(5);
+
+        $this->actingAs($this->hr)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('live', true)
+            ->where('todo', fn ($todo) => collect($todo)->contains(fn ($item) => $item['kind'] === 'import' && $item['progress'] === 49)));
+
+        $document->update(['status' => 'done']);
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('live', false));
     }
 }

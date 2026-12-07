@@ -28,6 +28,10 @@ class DashboardController extends Controller
         $user = $request->user();
         $isHr = $user->hasAnyRole(['admin', 'rh']);
 
+        if ($isHr) {
+            SourceDocument::failStale();
+        }
+
         $kpis = [
             'drafts' => $this->scope($user)->whereState('state', [Draft::class, ValidationRejected::class])->count(),
             'pending_validation' => $this->scope($user)->whereState('state', PendingValidation::class)->count(),
@@ -37,6 +41,8 @@ class DashboardController extends Controller
 
         return Inertia::render('dashboard', [
             'is_hr' => $isHr,
+            // The page refreshes itself while something is moving (analysis running).
+            'live' => $isHr && SourceDocument::whereIn('status', ['pending', 'analyzing'])->exists(),
             'kpis' => $kpis,
             'todo' => $this->todo($user, $isHr),
             'in_signature' => $this->inSignature($user),
@@ -92,7 +98,8 @@ class DashboardController extends Controller
                 $items[] = [
                     'kind' => $doc->status === 'failed' ? 'error' : 'import',
                     'title' => $doc->status === 'failed' ? "Import échoué : {$doc->original_name}" : "Analyse en cours : {$doc->original_name}",
-                    'detail' => $doc->status === 'failed' ? (string) $doc->error : "{$doc->progress}% · {$doc->stage}",
+                    'detail' => $doc->status === 'failed' ? (string) $doc->error : (string) ($doc->stage ?? "En file d'attente"),
+                    'progress' => $doc->status === 'failed' ? null : $doc->progress,
                     'href' => route('imports.show', $doc),
                     'at' => $doc->updated_at->toIso8601String(),
                 ];

@@ -32,13 +32,24 @@ export function ImportProgress({ state }: { state: ImportState }) {
     }, []);
 
     const started = state.started_at ? new Date(state.started_at).getTime() + offset : null;
-    const elapsed = started ? (now - started) / 1000 : 0;
-    const estimated = state.estimated_seconds ?? 60;
+    const elapsed = started ? Math.max(0, (now - started) / 1000) : 0;
+    const estimated = state.estimated_seconds;
 
-    const timeBased = started ? 5 + 85 * Math.min(1, elapsed / estimated) : 0;
+    // Between polls the bar keeps moving with time, but never runs more than 20 points ahead of real progress.
+    const timeBased = started && estimated ? 5 + 85 * Math.min(1, elapsed / estimated) : 0;
     const shown = state.status === 'done' ? 100 : Math.min(97, Math.max(state.progress, Math.min(timeBased, state.progress + 20)));
 
-    const remaining = shown >= 15 && elapsed > 3 ? (elapsed * (100 - shown)) / shown : Math.max(estimated - elapsed, 5);
+    // Remaining time: blend the up-front estimate with the observed pace, so a long "thinking" phase
+    // does not make the number jump around.
+    let remaining: number | null = null;
+    if (started && estimated) {
+        const byEstimate = estimated - elapsed;
+        const byPace = shown >= 15 && elapsed > 5 ? (elapsed * (100 - shown)) / shown : byEstimate;
+        remaining = (byEstimate + byPace) / 2;
+    }
+    const remainingLabel =
+        state.status === 'pending' || remaining === null ? '—' : remaining <= 5 ? 'Presque fini' : `≈ ${formatDuration(remaining)}`;
+    const slow = estimated !== null && elapsed > estimated * 1.3;
 
     const steps = [
         { icon: FileText, label: 'Lecture du document Word', done: state.progress >= 5 },
@@ -77,11 +88,11 @@ export function ImportProgress({ state }: { state: ImportState }) {
 
                 <div className="grid grid-cols-3 gap-3 text-center">
                     <div className="rounded-md bg-white/10 p-3">
-                        <p className="text-2xl font-semibold tabular-nums">{formatDuration(elapsed)}</p>
+                        <p className="text-2xl font-semibold tabular-nums">{state.status === 'pending' ? '—' : formatDuration(elapsed)}</p>
                         <p className="text-xs text-white/60">écoulé</p>
                     </div>
                     <div className="rounded-md bg-white/10 p-3">
-                        <p className="text-2xl font-semibold tabular-nums">≈ {formatDuration(remaining)}</p>
+                        <p className="text-2xl font-semibold tabular-nums">{remainingLabel}</p>
                         <p className="text-xs text-white/60">restant (estimation)</p>
                     </div>
                     <div className="rounded-md bg-white/10 p-3">
@@ -112,9 +123,11 @@ export function ImportProgress({ state }: { state: ImportState }) {
                     ))}
                 </ol>
 
+                {slow && <p className="text-brand-yellow text-sm">C'est un peu plus long que prévu : l'IA travaille encore, merci de patienter.</p>}
+
                 <p className="text-xs text-white/50">
-                    Durée prévue : environ {formatDuration(estimated)}. Vous pouvez quitter cette page : l'analyse continue et le résultat vous
-                    attendra dans « Modèles ».
+                    {estimated ? `Durée prévue : environ ${formatDuration(estimated)}. ` : ''} Vous pouvez quitter cette page : l'analyse continue et
+                    le résultat vous attendra dans « Modèles ».
                 </p>
             </div>
         </div>

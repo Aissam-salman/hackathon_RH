@@ -6,7 +6,7 @@ import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem, SharedData } from '@/types';
 import type { HistoryEvent } from '@/types/dossier';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     AlertTriangle,
@@ -22,6 +22,7 @@ import {
     RotateCcw,
     Send,
 } from 'lucide-react';
+import { useEffect } from 'react';
 
 interface TodoItem {
     kind: 'validate' | 'correct' | 'fill' | 'error' | 'template' | 'import';
@@ -29,6 +30,7 @@ interface TodoItem {
     detail: string;
     href: string;
     at: string | null;
+    progress?: number | null;
 }
 
 interface SigningRow {
@@ -44,6 +46,7 @@ interface SigningRow {
 
 interface Props {
     is_hr: boolean;
+    live: boolean;
     kpis: { drafts: number; pending_validation: number; pending_signature: number; completed: number };
     todo: TodoItem[];
     in_signature: SigningRow[];
@@ -61,7 +64,14 @@ const todoIcons: Record<TodoItem['kind'], { icon: LucideIcon; tone: string }> = 
     import: { icon: LoaderCircle, tone: 'bg-brand-mist text-brand-ink' },
 };
 
-export default function Dashboard({ is_hr, kpis, todo, in_signature, activity }: Props) {
+export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activity }: Props) {
+    // Refresh while an analysis is running so progress and the to-do list stay current.
+    useEffect(() => {
+        if (!live) return;
+        const timer = window.setInterval(() => router.reload({ only: ['live', 'kpis', 'todo', 'in_signature', 'activity', 'nav'] }), 3000);
+        return () => window.clearInterval(timer);
+    }, [live]);
+
     const { auth } = usePage<SharedData>().props;
     const firstName = auth.user.name.split(' ')[0];
 
@@ -177,6 +187,17 @@ export default function Dashboard({ is_hr, kpis, todo, in_signature, activity }:
                                                     <span className="min-w-0 flex-1">
                                                         <span className="block truncate text-sm font-medium">{item.title}</span>
                                                         <span className="text-muted-foreground block truncate text-xs">{item.detail}</span>
+                                                        {typeof item.progress === 'number' && (
+                                                            <span className="mt-1.5 flex items-center gap-2">
+                                                                <span className="bg-brand-mist h-1.5 flex-1 overflow-hidden rounded-full">
+                                                                    <span
+                                                                        className="bg-brand-yellow block h-full rounded-full transition-[width] duration-700"
+                                                                        style={{ width: `${item.progress}%` }}
+                                                                    />
+                                                                </span>
+                                                                <span className="text-xs font-semibold tabular-nums">{item.progress}%</span>
+                                                            </span>
+                                                        )}
                                                     </span>
                                                     <ArrowRight className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
                                                 </Link>

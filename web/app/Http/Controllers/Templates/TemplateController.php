@@ -24,6 +24,8 @@ class TemplateController extends Controller
     {
         Gate::authorize('manage-templates');
 
+        SourceDocument::failStale();
+
         $templates = FormTemplate::with('versions')->withCount('dossiers')->latest('updated_at')->get()->map(fn (FormTemplate $template) => [
             'id' => $template->id,
             'name' => $template->name,
@@ -84,6 +86,9 @@ class TemplateController extends Controller
     public function showImport(SourceDocument $document): Response
     {
         Gate::authorize('manage-templates');
+
+        SourceDocument::failStale();
+        $document->refresh();
 
         $document->load('versions.template');
 
