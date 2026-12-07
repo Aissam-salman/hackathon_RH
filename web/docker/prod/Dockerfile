@@ -21,10 +21,13 @@ FROM dunglas/frankenphp:1-php8.4-bookworm
 # PHP extensions (compiled: needs ~2 GB of RAM, fine on GitHub runners). Any failure stops the build.
 RUN install-php-extensions pdo_pgsql intl zip gd imagick opcache pcntl bcmath
 
-# Ghostscript: PDF → PNG for form screenshots.
-RUN apt-get update && apt-get install -y --no-install-recommends ghostscript && rm -rf /var/lib/apt/lists/*
+# Ghostscript (PDF → PNG) and LibreOffice Writer (Word → PDF), started on demand for form screenshots:
+# nothing stays in memory between analyses. Metric-compatible fonts keep Word layouts faithful.
+RUN apt-get update && apt-get install -y --no-install-recommends ghostscript libreoffice-writer-nogui \
+        fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation2 fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 
-# ImageMagick forbids reading PDF by default; the app only reads PDFs it generated itself (Gotenberg).
+# ImageMagick forbids reading PDF by default; the app only reads PDFs it generated itself (LibreOffice).
 RUN sed -i 's|<policy domain="coder" rights="none" pattern="PDF" />|<policy domain="coder" rights="read" pattern="PDF" />|' /etc/ImageMagick-6/policy.xml \
     && grep -q 'rights="read" pattern="PDF"' /etc/ImageMagick-6/policy.xml \
     && php -m | grep -qx intl && php -m | grep -qx imagick && php -m | grep -qx gd

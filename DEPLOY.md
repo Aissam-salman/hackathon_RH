@@ -1,7 +1,7 @@
 # Déploiement de la démo (VPS)
 
 Toute l'application tourne avec Docker sur un seul serveur : l'app (FrankenPHP, HTTPS automatique),
-2 workers d'analyse, Postgres, Gotenberg (Word/PDF) et Mailpit (boîte mail commune de la démo).
+2 workers d'analyse (LibreOffice lancé à la demande pour les captures Word), Postgres et Mailpit (boîte mail commune de la démo). Les PDF sont générés en PHP (dompdf).
 
 ## 1. Le serveur
 

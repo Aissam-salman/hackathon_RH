@@ -35,9 +35,11 @@ return [
         ],
     ],
 
-    // Word → PDF conversion service used to render form screenshots (empty to disable).
-    'gotenberg' => [
-        'url' => env('GOTENBERG_URL'),
+    // Screenshots of imported Word forms, sent to the LLM and shown during review.
+    // LibreOffice is started on demand (nothing stays in memory); disable on very small servers.
+    'word_screenshots' => [
+        'enabled' => (bool) env('WORD_SCREENSHOTS', true),
+        'binary' => env('SOFFICE_BINARY', 'soffice'),
     ],
 
     'openrouter' => [

@@ -5,8 +5,11 @@
     <title>{{ $content['dossier']['template'] }} — {{ $dossier->reference }}</title>
     <style>
         * { box-sizing: border-box; }
-        body { font-family: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; color: #282933; font-size: 10.5pt; line-height: 1.45; margin: 0; }
-        header { background: linear-gradient(94deg, #282933 11%, #3a3c47 99%); border-bottom: 6px solid #ffea27; color: #fff; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; border-radius: 6px; }
+        @page { margin: 14mm 13mm 16mm; }
+        body { font-family: 'DejaVu Sans', sans-serif; color: #282933; font-size: 9.5pt; line-height: 1.4; margin: 0; }
+        header { background: #282933; border-bottom: 5px solid #ffea27; color: #fff; padding: 14px 18px; border-radius: 6px; }
+        header table { width: 100%; border-collapse: collapse; }
+        header td { vertical-align: middle; }
         header img { height: 34px; }
         header .kind { font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; color: #ffea27; font-weight: 600; text-align: right; }
         h1 { font-size: 17pt; margin: 22px 0 4px; }
@@ -26,14 +29,18 @@
         .ok { color: #067647; font-weight: 600; }
         .ko { color: #b42318; font-weight: 600; }
         .proof { margin-top: 22px; padding: 12px 14px; background: #f4f5f6; border-left: 4px solid #282933; font-size: 8.5pt; color: #3a3c47; page-break-inside: avoid; }
-        .proof code { font-family: 'Courier New', monospace; font-size: 8pt; word-break: break-all; }
+        .proof code { font-family: 'DejaVu Sans Mono', monospace; font-size: 8pt; word-break: break-all; }
         tr, .section { page-break-inside: avoid; }
     </style>
 </head>
 <body>
     <header>
-        <img src="{{ $logo }}" alt="Stelogy">
-        <div class="kind">Document signé<br>{{ $dossier->reference }}</div>
+        <table>
+            <tr>
+                <td><img src="{{ $logo }}" alt="Stelogy" style="height: 30px"></td>
+                <td class="kind">Document signé<br>{{ $dossier->reference }}</td>
+            </tr>
+        </table>
     </header>
 
     <h1>{{ $content['schema']['title'] }}</h1>

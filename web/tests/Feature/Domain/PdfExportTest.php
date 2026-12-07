@@ -11,7 +11,6 @@ use App\Pdf\DossierPdf;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -27,8 +26,6 @@ class PdfExportTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
         Notification::fake();
-        config(['services.gotenberg.url' => 'http://gotenberg:3000']);
-        Http::fake(['gotenberg:3000/*' => Http::response('%PDF-1.7 fake', 200, ['Content-Type' => 'application/pdf'])]);
         $this->hr = User::where('email', 'rh1@hackrh.local')->first();
     }
 
@@ -62,12 +59,14 @@ class PdfExportTest extends TestCase
     {
         $dossier = $this->dossier();
 
-        $this->actingAs($this->hr)->get(route('dossiers.pdf', $dossier))
+        $response = $this->actingAs($this->hr)->get(route('dossiers.pdf', $dossier))
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf')
             ->assertHeader('Content-Disposition', 'attachment; filename="'.$dossier->reference.'.pdf"');
 
-        Http::assertSent(fn ($request) => str_contains($request->url(), '/forms/chromium/convert/html'));
+        // A real PDF, rendered in PHP by dompdf (no external service).
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertGreaterThan(5000, strlen($response->getContent()));
         $this->assertTrue($dossier->auditEvents()->where('event', 'dossier.pdf_exported')->exists());
     }
 

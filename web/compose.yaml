@@ -31,7 +31,10 @@ services:
             - mailpit
     # Background jobs (Word analysis, emails). Same image as the app, started with `sail up`.
     queue:
-        image: 'sail-8.5/app'
+        build:
+            context: .
+            dockerfile: docker/dev/queue.Dockerfile
+        image: 'sail-8.5/queue'
         # Two workers: two Word analyses run in parallel (LLM calls mostly wait on the network).
         command: ['sh', '-c', 'php artisan queue:work --tries=1 --timeout=900 --sleep=1 & php artisan queue:work --tries=1 --timeout=900 --sleep=1 & wait']
         restart: unless-stopped
@@ -47,12 +50,6 @@ services:
             - laravel.test
             - pgsql
             - mailpit
-    # Word → PDF conversion (LibreOffice), used to give the LLM a picture of the form.
-    gotenberg:
-        image: 'gotenberg/gotenberg:8'
-        restart: unless-stopped
-        networks:
-            - sail
     pgsql:
         image: 'postgres:18-alpine'
         ports:

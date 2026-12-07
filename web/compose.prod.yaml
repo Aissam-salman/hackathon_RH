@@ -13,8 +13,6 @@ x-app: &app
     depends_on:
         pgsql:
             condition: service_healthy
-        gotenberg:
-            condition: service_started
         mailpit:
             condition: service_started
 
@@ -53,17 +51,6 @@ services:
             POSTGRES_PASSWORD: '${DB_PASSWORD}'
         volumes:
             - pgsql:/var/lib/postgresql
-
-    gotenberg:
-        image: 'gotenberg/gotenberg:8'
-        restart: unless-stopped
-        # Engines start on demand and are recycled regularly to keep memory low.
-        command:
-            - gotenberg
-            - --chromium-restart-after=20
-            - --libreoffice-restart-after=10
-            - --api-timeout=60s
-        mem_limit: 1g
 
     mailpit:
         image: 'axllent/mailpit:latest'

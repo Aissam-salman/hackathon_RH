@@ -21,7 +21,7 @@ See [`DEPLOY.md`](DEPLOY.md): one VPS, Docker Compose, automatic HTTPS, shared M
 - **Node.js 20+** on your machine (the frontend dev server runs natively: much faster than in a container on macOS)
 - **Git**
 
-PHP, Composer, Postgres, Mailpit, the queue worker and Gotenberg (Word/PDF conversion) run in containers. No local PHP install needed.
+PHP, Composer, Postgres, Mailpit and the queue worker (with LibreOffice, started on demand for Word screenshots) run in containers. No local PHP install needed.
 
 Ports used: `8000` (app), `5173` (Vite), `5432` (Postgres), `8025` (Mailpit UI), `1025` (SMTP).
 
@@ -59,7 +59,7 @@ Open http://localhost:8000.
 cd web
 alias sail='./vendor/bin/sail'   # add to your shell rc
 
-sail up -d                  # start containers (app, queue worker, Postgres, Mailpit, Gotenberg)
+sail up -d                  # start containers (app, queue worker, Postgres, Mailpit)
 npm run dev                 # Vite with hot reload — on your machine, keep it running in a terminal
 sail down                   # stop containers
 ```

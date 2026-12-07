@@ -14,6 +14,16 @@ final class ValueFormatter
      */
     public static function format(array $field, mixed $value, array $attachments = []): string
     {
+        // Narrow no-break spaces (French number format) are not in every PDF font: use regular no-break spaces.
+        return str_replace("\u{202F}", "\u{00A0}", self::raw($field, $value, $attachments));
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     * @param  array<int, array<string, mixed>>  $attachments
+     */
+    private static function raw(array $field, mixed $value, array $attachments): string
+    {
         if ($value === null || $value === '' || $value === []) {
             return '—';
         }

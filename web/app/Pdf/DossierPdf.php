@@ -6,13 +6,14 @@ use App\Enums\StepStatus;
 use App\Forms\Condition;
 use App\Models\Dossier;
 use App\Models\Step;
-use Illuminate\Support\Facades\Http;
+use Barryvdh\DomPDF\Facade\Pdf;
 use RuntimeException;
+use Throwable;
 
 /**
  * Final PDF of a signed dossier (CDC 6.4): the validated answers exactly as frozen in the
  * snapshot, plus the signers, their decisions and dates, and the integrity fingerprint.
- * Rendered as HTML, converted by Gotenberg (Chromium).
+ * Rendered as HTML, converted to PDF by dompdf.
  */
 class DossierPdf
 {
@@ -65,30 +66,16 @@ class DossierPdf
         ])->render();
     }
 
-    /** @return string PDF binary */
+    /** @return string PDF binary, rendered in PHP by dompdf (no browser, no external service). */
     public function render(Dossier $dossier): string
     {
-        $url = config('services.gotenberg.url');
-        if (! $url) {
-            throw new RuntimeException('Le service de génération PDF n\'est pas configuré (GOTENBERG_URL).');
+        try {
+            return Pdf::loadHTML($this->html($dossier))
+                ->setPaper('a4')
+                ->setOption(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans'])
+                ->output();
+        } catch (Throwable $e) {
+            throw new RuntimeException('La génération du PDF a échoué : '.$e->getMessage(), previous: $e);
         }
-
-        $response = Http::timeout(60)
-            ->attach('files', $this->html($dossier), 'index.html')
-            ->post(rtrim($url, '/').'/forms/chromium/convert/html', [
-                'paperWidth' => '8.27',
-                'paperHeight' => '11.7',
-                'marginTop' => '0.5',
-                'marginBottom' => '0.6',
-                'marginLeft' => '0.5',
-                'marginRight' => '0.5',
-                'printBackground' => 'true',
-            ]);
-
-        if ($response->failed()) {
-            throw new RuntimeException('La génération du PDF a échoué ('.$response->status().').');
-        }
-
-        return $response->body();
     }
 }
