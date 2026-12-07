@@ -65,7 +65,7 @@ export default function SignShow({ token, fields, step, previous, snapshot }: Si
                 </div>
 
                 <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-                    <Card className="border-primary/30">
+                    <Card className="card-offset border-brand-ink/20">
                         <CardHeader>
                             <CardTitle className="text-base">{step.signer_name ? `${step.signer_name}, ` : ''}votre décision</CardTitle>
                             <CardDescription>
@@ -73,7 +73,7 @@ export default function SignShow({ token, fields, step, previous, snapshot }: Si
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4 text-sm">
-                            <ul className="text-muted-foreground list-disc space-y-1 pl-4">
+                            <ul className="list-plus text-muted-foreground space-y-1">
                                 <li>
                                     <strong className="text-foreground">Signer</strong> enregistre votre accord sur cette version exacte, puis invite
                                     l'étape suivante.

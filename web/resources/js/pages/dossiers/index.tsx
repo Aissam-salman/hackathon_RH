@@ -54,7 +54,7 @@ export default function DossiersIndex({ dossiers, is_hr }: { dossiers: DossierRo
             <Head title={title} />
             <div className="mx-auto w-full max-w-6xl space-y-5 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+                    <h1 className="page-title">{title}</h1>
                     {is_hr && (
                         <Button variant="brand" asChild>
                             <Link href={route('templates.index')}>

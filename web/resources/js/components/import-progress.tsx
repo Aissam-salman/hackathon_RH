@@ -59,7 +59,7 @@ export function ImportProgress({ state }: { state: ImportState }) {
     const current = steps.findIndex((s) => !s.done);
 
     return (
-        <div className="border-brand-yellow from-brand-ink to-brand-slate overflow-hidden rounded-lg border-b-[6px] bg-gradient-to-r text-white shadow-sm">
+        <div className="bg-brand-ink card-offset overflow-hidden rounded-xl text-white">
             <div className="space-y-5 p-6">
                 <div className="flex items-end justify-between gap-4">
                     <div>

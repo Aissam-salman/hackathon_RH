@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export default function PublicLayout({ children }: { children: ReactNode }) {
     return (
         <div className="bg-muted/40 min-h-svh">
-            <header className="border-brand-yellow from-brand-ink to-brand-slate border-b-[6px] bg-gradient-to-r">
+            <header className="bg-brand-ink border-brand-yellow border-b-2">
                 <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
                     <BrandLogo className="h-8" />
                     <span className="text-xs font-semibold tracking-[0.2em] text-white/80 uppercase">Signature électronique</span>

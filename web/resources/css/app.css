@@ -11,10 +11,12 @@
         'Montserrat', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     /* Stelogy brand palette (read from stelogy.com stylesheet). */
-    --color-brand-ink: #222f33;
-    --color-brand-slate: #444753;
-    --color-brand-yellow: #fbe42b;
-    --color-brand-yellow-dark: #e6cf14;
+    /* Stelogy institutional palette (presentation 2026): anthracite #282933, lemon yellow #FFEA27. */
+    --color-brand-ink: #282933;
+    --color-brand-slate: #3a3c47;
+    --color-brand-surface: #31333d;
+    --color-brand-yellow: #ffea27;
+    --color-brand-yellow-dark: #ecd60f;
     --color-brand-gray: #646d70;
     --color-brand-silver: #b2b6bf;
     --color-brand-mist: #f0f0f0;
@@ -87,73 +89,73 @@
 
 :root {
     --background: #ffffff;
-    --foreground: #222f33;
+    --foreground: #282933;
     --card: #ffffff;
-    --card-foreground: #222f33;
+    --card-foreground: #282933;
     --popover: #ffffff;
-    --popover-foreground: #222f33;
-    --primary: #222f33;
+    --popover-foreground: #282933;
+    --primary: #282933;
     --primary-foreground: #ffffff;
     --secondary: #f0f0f0;
-    --secondary-foreground: #222f33;
+    --secondary-foreground: #282933;
     --muted: #f4f5f6;
     --muted-foreground: #646d70;
     --accent: #f0f0f0;
-    --accent-foreground: #222f33;
+    --accent-foreground: #282933;
     --destructive: #d92d20;
     --destructive-foreground: #ffffff;
     --border: #e3e5e8;
     --input: #d5d8dc;
-    --ring: #222f33;
-    --chart-1: #222f33;
-    --chart-2: #fbe42b;
+    --ring: #282933;
+    --chart-1: #282933;
+    --chart-2: #ffea27;
     --chart-3: #646d70;
     --chart-4: #73939e;
     --chart-5: #b2b6bf;
     --radius: 0.5rem;
-    --sidebar-background: #222f33;
+    --sidebar-background: #282933;
     --sidebar-foreground: rgba(255, 255, 255, 0.82);
-    --sidebar-primary: #fbe42b;
-    --sidebar-primary-foreground: #222f33;
-    --sidebar-accent: #2f3e43;
-    --sidebar-accent-foreground: #fbe42b;
-    --sidebar-border: #34444a;
-    --sidebar-ring: #fbe42b;
+    --sidebar-primary: #ffea27;
+    --sidebar-primary-foreground: #282933;
+    --sidebar-accent: #33353f;
+    --sidebar-accent-foreground: #ffea27;
+    --sidebar-border: #3a3c47;
+    --sidebar-ring: #ffea27;
 }
 
 .dark {
-    --background: #182124;
-    --foreground: #f0f0f0;
-    --card: #1e292d;
-    --card-foreground: #f0f0f0;
-    --popover: #1e292d;
-    --popover-foreground: #f0f0f0;
-    --primary: #fbe42b;
-    --primary-foreground: #222f33;
-    --secondary: #2a3639;
-    --secondary-foreground: #f0f0f0;
-    --muted: #222f33;
-    --muted-foreground: #b2b6bf;
-    --accent: #2a3639;
-    --accent-foreground: #f0f0f0;
+    --background: #282933;
+    --foreground: #f4f4f4;
+    --card: #31333d;
+    --card-foreground: #f4f4f4;
+    --popover: #31333d;
+    --popover-foreground: #f4f4f4;
+    --primary: #ffea27;
+    --primary-foreground: #282933;
+    --secondary: #3a3c47;
+    --secondary-foreground: #f4f4f4;
+    --muted: #31333d;
+    --muted-foreground: #a9acb6;
+    --accent: #3a3c47;
+    --accent-foreground: #f4f4f4;
     --destructive: #f04438;
     --destructive-foreground: #ffffff;
-    --border: #2f3c40;
-    --input: #3a474b;
-    --ring: #fbe42b;
-    --chart-1: #fbe42b;
-    --chart-2: #73939e;
-    --chart-3: #b2b6bf;
+    --border: #41434e;
+    --input: #4a4d58;
+    --ring: #ffea27;
+    --chart-1: #ffea27;
+    --chart-2: #a9acb6;
+    --chart-3: #73939e;
     --chart-4: #646d70;
-    --chart-5: #f0f0f0;
-    --sidebar-background: #121a1c;
+    --chart-5: #f4f4f4;
+    --sidebar-background: #202129;
     --sidebar-foreground: rgba(255, 255, 255, 0.82);
-    --sidebar-primary: #fbe42b;
-    --sidebar-primary-foreground: #222f33;
-    --sidebar-accent: #222f33;
-    --sidebar-accent-foreground: #fbe42b;
-    --sidebar-border: #222f33;
-    --sidebar-ring: #fbe42b;
+    --sidebar-primary: #ffea27;
+    --sidebar-primary-foreground: #282933;
+    --sidebar-accent: #31333d;
+    --sidebar-accent-foreground: #ffea27;
+    --sidebar-border: #31333d;
+    --sidebar-ring: #ffea27;
 }
 
 @layer base {
@@ -163,5 +165,53 @@
 
     body {
         @apply bg-background text-foreground;
+    }
+}
+
+/* Stelogy signature: dark card with a solid yellow block offset behind it (bottom-left). */
+@utility card-offset {
+    box-shadow: -7px 7px 0 0 var(--color-brand-yellow);
+}
+
+@utility card-offset-sm {
+    box-shadow: -4px 4px 0 0 var(--color-brand-yellow);
+}
+
+/* Page titles as in Stelogy's documents: uppercase, spaced, followed by a stepped yellow trace. */
+@utility page-title {
+    font-size: 1.35rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+    &::after {
+        content: '';
+        display: inline-block;
+        width: 96px;
+        height: 18px;
+        margin-left: 14px;
+        vertical-align: middle;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 18' fill='none'%3E%3Cpath d='M0 16 H44 V2 H96' stroke='%23ffea27' stroke-width='2'/%3E%3C/svg%3E") no-repeat center / contain;
+    }
+}
+
+/* Yellow "+" bullets, as in Stelogy's documents. */
+@utility list-plus {
+    list-style: none;
+    padding-left: 0;
+
+    & > li {
+        position: relative;
+        padding-left: 1.25rem;
+    }
+
+    & > li::before {
+        content: '+';
+        position: absolute;
+        left: 0;
+        top: -0.05em;
+        font-weight: 800;
+        color: var(--color-brand-yellow);
     }
 }

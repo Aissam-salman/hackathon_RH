@@ -5,14 +5,14 @@
     <title>{{ $content['dossier']['template'] }} — {{ $dossier->reference }}</title>
     <style>
         * { box-sizing: border-box; }
-        body { font-family: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; color: #222f33; font-size: 10.5pt; line-height: 1.45; margin: 0; }
-        header { background: linear-gradient(94deg, #222f33 11%, #444753 99%); border-bottom: 6px solid #fbe42b; color: #fff; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; border-radius: 6px; }
+        body { font-family: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; color: #282933; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+        header { background: linear-gradient(94deg, #282933 11%, #3a3c47 99%); border-bottom: 6px solid #ffea27; color: #fff; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; border-radius: 6px; }
         header img { height: 34px; }
-        header .kind { font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; color: #fbe42b; font-weight: 600; text-align: right; }
+        header .kind { font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; color: #ffea27; font-weight: 600; text-align: right; }
         h1 { font-size: 17pt; margin: 22px 0 4px; }
         .meta { color: #646d70; font-size: 9pt; margin-bottom: 18px; }
         .meta span + span::before { content: " · "; }
-        h2 { font-size: 10.5pt; text-transform: uppercase; letter-spacing: .08em; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #fbe42b; }
+        h2 { font-size: 10.5pt; text-transform: uppercase; letter-spacing: .08em; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #ffea27; }
         table { width: 100%; border-collapse: collapse; }
         .answers td { padding: 4px 8px; border-bottom: 1px solid #e3e5e8; vertical-align: top; }
         .answers td.label { width: 38%; color: #646d70; }
@@ -22,10 +22,10 @@
         .grid th, .grid td { border: 1px solid #d5d8dc; padding: 4px 6px; font-size: 9pt; text-align: left; }
         .grid th { background: #f0f0f0; }
         .signatures th, .signatures td { border: 1px solid #d5d8dc; padding: 7px 8px; font-size: 9.5pt; text-align: left; vertical-align: top; }
-        .signatures th { background: #222f33; color: #fff; font-weight: 600; }
+        .signatures th { background: #282933; color: #fff; font-weight: 600; }
         .ok { color: #067647; font-weight: 600; }
         .ko { color: #b42318; font-weight: 600; }
-        .proof { margin-top: 22px; padding: 12px 14px; background: #f4f5f6; border-left: 4px solid #222f33; font-size: 8.5pt; color: #444753; page-break-inside: avoid; }
+        .proof { margin-top: 22px; padding: 12px 14px; background: #f4f5f6; border-left: 4px solid #282933; font-size: 8.5pt; color: #3a3c47; page-break-inside: avoid; }
         .proof code { font-family: 'Courier New', monospace; font-size: 8pt; word-break: break-all; }
         tr, .section { page-break-inside: avoid; }
     </style>

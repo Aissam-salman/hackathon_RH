@@ -25,7 +25,7 @@ export default function ContactsIndex({ contacts }: { contacts: Contact[] }) {
             <div className="mx-auto w-full max-w-4xl space-y-5 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">Annuaire</h1>
+                        <h1 className="page-title">Annuaire</h1>
                         <p className="text-muted-foreground">
                             Qui occupe chaque rôle (DRH, DAF, Directeur, Manager…). Les signataires sont proposés automatiquement d'après ces rôles.
                         </p>

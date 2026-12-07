@@ -25,7 +25,7 @@ export default function FormsCatalog({ templates }: { templates: CatalogForm[] }
             <Head title="Formulaires" />
             <div className="mx-auto w-full max-w-4xl space-y-6 p-4">
                 <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">Formulaires</h1>
+                    <h1 className="page-title">Formulaires</h1>
                     <p className="text-muted-foreground">
                         Remplissez un formulaire et envoyez-le aux RH. Après leur vérification, les signatures se font par e-mail.
                     </p>

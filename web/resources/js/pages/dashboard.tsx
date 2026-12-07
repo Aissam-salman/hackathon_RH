@@ -85,7 +85,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Tableau de bord" />
             <div className="mx-auto w-full max-w-6xl space-y-6 p-4">
-                <section className="border-brand-yellow from-brand-ink to-brand-slate overflow-hidden rounded-lg border-b-[6px] bg-gradient-to-r text-white">
+                <section className="bg-brand-ink card-offset relative overflow-hidden rounded-xl text-white">
                     <div className="flex flex-wrap items-center justify-between gap-6 p-6">
                         <div>
                             <p className="text-brand-yellow text-xs font-semibold tracking-[0.2em] uppercase">Formulaires RH</p>
@@ -118,7 +118,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                         <Link
                             key={tile.label}
                             href={tile.href}
-                            className="group hover:border-brand-ink/30 bg-card rounded-lg border p-4 transition-colors"
+                            className="group card-offset-sm bg-card hover:border-brand-yellow/60 rounded-xl border p-4 transition-colors"
                         >
                             <div className="flex items-center justify-between">
                                 <tile.icon className="text-brand-gray size-5" />
