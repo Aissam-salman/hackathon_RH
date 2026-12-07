@@ -135,7 +135,7 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                                 <Button variant="outline" onClick={() => save()} disabled={processing}>
                                     <Save className="size-4" /> Enregistrer
                                 </Button>
-                                <Button variant="brand" onClick={publish} disabled={processing}>
+                                <Button variant="brand" onClick={publish} disabled={processing} data-tour="publish">
                                     <Rocket className="size-4" /> Publier
                                 </Button>
                             </>
@@ -161,7 +161,7 @@ export default function TemplateEdit({ template, version, source, contacts, vali
                     </TimedAlert>
                 )}
 
-                <div className="flex gap-1 border-b">
+                <div className="flex gap-1 border-b" data-tour="edit-tabs">
                     {(
                         [
                             ['preview', 'Aperçu'],

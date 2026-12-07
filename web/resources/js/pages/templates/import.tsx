@@ -77,7 +77,9 @@ export default function ImportShow({ document, proposals }: Props) {
                                     </CardHeader>
                                     <CardContent className="space-y-3">
                                         <Button asChild>
-                                            <Link href={route('versions.edit', proposal.version_id)}>Vérifier et corriger</Link>
+                                            <Link href={route('versions.edit', proposal.version_id)} data-tour="review-link">
+                                                Vérifier et corriger
+                                            </Link>
                                         </Button>
                                     </CardContent>
                                 </Card>

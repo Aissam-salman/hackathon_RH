@@ -1,10 +1,11 @@
-import { startTour } from '@/components/onboarding-tour';
+import { startHrTutorial } from '@/components/hr-tutorial';
+import { isHr, startTour } from '@/components/onboarding-tour';
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
-import { type User } from '@/types';
-import { Link } from '@inertiajs/react';
-import { Compass, LogOut, Settings } from 'lucide-react';
+import { type SharedData, type User } from '@/types';
+import { Link, usePage } from '@inertiajs/react';
+import { Compass, GraduationCap, LogOut, Settings } from 'lucide-react';
 
 interface UserMenuContentProps {
     user: User;
@@ -12,6 +13,7 @@ interface UserMenuContentProps {
 
 export function UserMenuContent({ user }: UserMenuContentProps) {
     const cleanup = useMobileNavigation();
+    const hr = isHr(usePage<SharedData>().props.auth.roles);
 
     return (
         <>
@@ -28,10 +30,17 @@ export function UserMenuContent({ user }: UserMenuContentProps) {
                         Paramètres
                     </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => startTour()}>
-                    <Compass className="mr-2" />
-                    Visite guidée
-                </DropdownMenuItem>
+                {hr ? (
+                    <DropdownMenuItem onSelect={() => startHrTutorial()}>
+                        <GraduationCap className="mr-2" />
+                        Tutoriel : créer un formulaire
+                    </DropdownMenuItem>
+                ) : (
+                    <DropdownMenuItem onSelect={() => startTour()}>
+                        <Compass className="mr-2" />
+                        Visite guidée
+                    </DropdownMenuItem>
+                )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>

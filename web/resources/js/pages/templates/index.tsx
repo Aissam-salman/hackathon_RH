@@ -88,7 +88,7 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                             e.target.value = '';
                         }}
                     />
-                    <Button variant="brand" size="lg" onClick={() => input.current?.click()} disabled={upload.processing}>
+                    <Button variant="brand" size="lg" onClick={() => input.current?.click()} disabled={upload.processing} data-tour="import">
                         {upload.processing ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}
                         Importer des Word
                     </Button>
@@ -197,7 +197,7 @@ function TemplateItem({ template, onLaunch }: { template: TemplateRow; onLaunch:
                     </label>
                 )}
                 {ready && (
-                    <Button variant="brand" onClick={onLaunch}>
+                    <Button variant="brand" onClick={onLaunch} data-tour="launch">
                         <Play className="size-4" /> Lancer
                     </Button>
                 )}
@@ -419,7 +419,7 @@ function LaunchDialog({ template, people, onClose }: { template: TemplateRow; pe
                     <Button variant="outline" onClick={onClose} disabled={processing}>
                         Annuler
                     </Button>
-                    <Button variant="brand" onClick={submit} disabled={processing}>
+                    <Button variant="brand" onClick={submit} disabled={processing} data-tour="launch-confirm">
                         {who === 'me' ? (
                             <>
                                 <Pencil className="size-4" /> Remplir maintenant

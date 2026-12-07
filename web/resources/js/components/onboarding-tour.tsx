@@ -1,3 +1,4 @@
+import { startHrTutorial } from '@/components/hr-tutorial';
 import { Button } from '@/components/ui/button';
 import { type SharedData } from '@/types';
 import { router, usePage } from '@inertiajs/react';
@@ -26,7 +27,7 @@ const FLOW = [
     { icon: MailCheck, label: 'Chacun signe à son tour, par e-mail' },
 ];
 
-function welcome(name: string): TourStep {
+function welcome(name: string, hr: boolean): TourStep {
     return {
         title: `Bienvenue, ${name.split(' ')[0]} !`,
         body: (
@@ -42,44 +43,15 @@ function welcome(name: string): TourStep {
                         </li>
                     ))}
                 </ol>
-                <p className="text-muted-foreground mt-3">Une minute pour faire le tour ?</p>
+                <p className="text-muted-foreground mt-3">
+                    {hr
+                        ? 'Le tutoriel vous guide pour créer votre premier formulaire, de l’import du Word à l’envoi en signature (3 minutes).'
+                        : 'Une minute pour faire le tour ?'}
+                </p>
             </>
         ),
     };
 }
-
-const HR_STEPS: TourStep[] = [
-    {
-        target: 'templates',
-        title: 'Modèles',
-        body: (
-            <p>
-                Importez vos formulaires Word (plusieurs à la fois). L'IA les transforme en formulaires en ligne en environ une minute ; vous vérifiez
-                l'aperçu, puis vous publiez. Vous choisissez aussi qui remplit et qui signe.
-            </p>
-        ),
-    },
-    {
-        target: 'dossiers',
-        title: 'Processus en cours',
-        body: (
-            <p>
-                Lancez un modèle pour un salarié et suivez chaque dossier en direct : à remplir, à valider, en signature. Le badge jaune compte les
-                formulaires qui attendent votre validation.
-            </p>
-        ),
-    },
-    {
-        target: 'contacts',
-        title: 'Annuaire',
-        body: <p>Indiquez qui est DRH, DAF, directeur… Les signataires sont alors proposés automatiquement dans chaque processus.</p>,
-    },
-    {
-        target: 'history',
-        title: 'Historique',
-        body: <p>Les dossiers entièrement signés, avec leur PDF final et la preuve d'intégrité, prêts à archiver.</p>,
-    },
-];
 
 const EMPLOYEE_STEPS: TourStep[] = [
     {
@@ -133,14 +105,14 @@ const LAST_STEP: TourStep = {
     ),
 };
 
+export const isHr = (roles: string[]) => roles.some((role) => role === 'rh' || role === 'admin');
+
 function stepsFor(roles: string[], name: string): TourStep[] {
-    const middle = roles.some((role) => role === 'rh' || role === 'admin')
-        ? HR_STEPS
-        : roles.includes('validator')
-          ? VALIDATOR_STEPS
-          : EMPLOYEE_STEPS;
+    // HR gets the hands-on tutorial instead of a tour of the menu.
+    if (isHr(roles)) return [welcome(name, true)];
+    const middle = roles.includes('validator') ? VALIDATOR_STEPS : EMPLOYEE_STEPS;
     // Skip steps whose menu entry is not on screen (e.g. no self-service form yet).
-    return [welcome(name), ...middle, LAST_STEP].filter((step) => !step.target || document.querySelector(`[data-tour="${step.target}"]`));
+    return [welcome(name, false), ...middle, LAST_STEP].filter((step) => !step.target || document.querySelector(`[data-tour="${step.target}"]`));
 }
 
 const CARD_WIDTH = 360;
@@ -180,6 +152,7 @@ export function OnboardingTour() {
         return () => window.removeEventListener(START_EVENT, start);
     }, [start]);
 
+    const hr = isHr(auth.roles);
     const step = steps?.[index];
     const last = steps !== null && index === steps.length - 1;
 
@@ -287,8 +260,18 @@ export function OnboardingTour() {
                                 Précédent
                             </Button>
                         )}
-                        <Button variant="brand" size="sm" onClick={() => (last ? finish() : setIndex(index + 1))}>
-                            {index === 0 ? 'Faire le tour' : last ? 'Terminer' : 'Suivant'}
+                        <Button
+                            variant="brand"
+                            size="sm"
+                            onClick={() => {
+                                if (hr) {
+                                    finish();
+                                    startHrTutorial();
+                                } else if (last) finish();
+                                else setIndex(index + 1);
+                            }}
+                        >
+                            {hr ? 'Commencer le tutoriel' : index === 0 ? 'Faire le tour' : last ? 'Terminer' : 'Suivant'}
                         </Button>
                     </div>
                 </div>

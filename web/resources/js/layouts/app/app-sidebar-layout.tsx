@@ -2,6 +2,7 @@ import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import { HrTutorial } from '@/components/hr-tutorial';
 import { OnboardingTour } from '@/components/onboarding-tour';
 import { type BreadcrumbItem } from '@/types';
 
@@ -14,6 +15,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                 {children}
             </AppContent>
             <OnboardingTour />
+            <HrTutorial />
         </AppShell>
     );
 }

@@ -169,7 +169,7 @@ export default function DossierShow({
                                 )}
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-4">
+                        <CardContent className="space-y-4" data-tour="circuit">
                             {steps.length > 0 ? <CircuitProgress steps={steps} canManage={can.manage} /> : <WorkflowSteps workflow={workflow} />}
                             {snapshot && (
                                 <div

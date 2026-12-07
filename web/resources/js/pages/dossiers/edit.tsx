@@ -150,7 +150,7 @@ export default function DossierEdit({
                             {action === 'save' ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
                             Enregistrer le brouillon
                         </Button>
-                        <Button type="submit" variant="brand" disabled={form.processing}>
+                        <Button type="submit" variant="brand" disabled={form.processing} data-tour="submit-dossier">
                             {action === 'submit' ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
                             {self_validation ? 'Soumettre et signer' : 'Envoyer aux RH'}
                         </Button>
