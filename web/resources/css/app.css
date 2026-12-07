@@ -215,3 +215,31 @@
         color: var(--color-brand-yellow);
     }
 }
+
+/* Tutorial highlight: a solid ring with a slow, soft glow (no blinking). */
+@keyframes tour-glow {
+    0%,
+    100% {
+        box-shadow:
+            0 0 0 3px var(--color-brand-yellow),
+            0 0 22px 4px rgb(255 234 39 / 0.4);
+    }
+    50% {
+        box-shadow:
+            0 0 0 3px var(--color-brand-yellow),
+            0 0 10px 1px rgb(255 234 39 / 0.15);
+    }
+}
+
+.tour-highlight {
+    animation: tour-glow 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tour-highlight {
+        animation: none;
+        box-shadow:
+            0 0 0 3px var(--color-brand-yellow),
+            0 0 16px 2px rgb(255 234 39 / 0.3);
+    }
+}

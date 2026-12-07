@@ -221,13 +221,12 @@ export function HrTutorial() {
             {rect && !offPage && (
                 <div
                     aria-hidden
-                    className="pointer-events-none fixed z-[100] animate-pulse rounded-lg transition-all duration-300"
+                    className="tour-highlight pointer-events-none fixed z-[100] rounded-lg transition-[left,top,width,height] duration-300"
                     style={{
                         left: rect.left - 5,
                         top: rect.top - 5,
                         width: rect.width + 10,
                         height: rect.height + 10,
-                        boxShadow: '0 0 0 3px var(--color-brand-yellow), 0 0 24px 4px rgb(255 234 39 / 0.45)',
                     }}
                 />
             )}
