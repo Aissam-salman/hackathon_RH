@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { formatLongDateTime } from '@/lib/format';
 import type { BreadcrumbItem } from '@/types';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePoll } from '@inertiajs/react';
 import { Archive, FileDown, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -21,6 +21,8 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Historique', href: '/historique
 
 /** Every fully signed form, with its final PDF one click away. */
 export default function History({ dossiers }: { dossiers: SignedDossier[] }) {
+    // Keep the list current without reloading the page.
+    usePoll(15000, { only: ['dossiers'] });
     const [search, setSearch] = useState('');
     const rows = useMemo(() => {
         const q = search.trim().toLowerCase();

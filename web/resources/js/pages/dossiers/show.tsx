@@ -15,9 +15,9 @@ import AppLayout from '@/layouts/app-layout';
 import { formatLongDateTime } from '@/lib/format';
 import type { BreadcrumbItem } from '@/types';
 import type { CircuitStep, Contact, DossierPageProps, HistoryEvent, Review } from '@/types/dossier';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
 import { Ban, FileDown, Pencil, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface ShowProps extends DossierPageProps {
     steps: CircuitStep[];
@@ -43,6 +43,15 @@ export default function DossierShow({
     can,
 }: ShowProps) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
+
+    // Live updates while the dossier is moving: signatures, validation and history appear without reloading.
+    const live = !['completed', 'signature_refused', 'cancelled'].includes(dossier.state.name);
+    const { start, stop } = usePoll(4000, { only: ['dossier', 'steps', 'reviews', 'snapshot', 'history', 'can'] }, { autoStart: false });
+    useEffect(() => {
+        if (live) start();
+        else stop();
+        return stop;
+    }, [live, start, stop]);
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dossiers', href: '/dossiers' },
         { title: dossier.reference, href: route('dossiers.show', dossier.id) },
@@ -144,7 +153,21 @@ export default function DossierShow({
                 <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
                     <Card>
                         <CardHeader>
-                            <CardTitle className="text-base">Circuit de signature</CardTitle>
+                            <CardTitle className="flex items-center justify-between gap-2 text-base">
+                                Circuit de signature
+                                {live && (
+                                    <span
+                                        className="text-muted-foreground flex items-center gap-1.5 text-xs font-normal"
+                                        title="La page se met à jour toute seule"
+                                    >
+                                        <span className="relative flex size-2">
+                                            <span className="bg-brand-yellow absolute inline-flex size-full animate-ping rounded-full opacity-75" />
+                                            <span className="bg-brand-yellow relative inline-flex size-2 rounded-full" />
+                                        </span>
+                                        en direct
+                                    </span>
+                                )}
+                            </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             {steps.length > 0 ? <CircuitProgress steps={steps} canManage={can.manage} /> : <WorkflowSteps workflow={workflow} />}
