@@ -47,6 +47,7 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $request->user()?->getRoleNames() ?? [],
             ],
             'flash' => ['success' => $request->session()->get('success')],
+            'nav' => ['reviews' => $request->user()?->hasRole('validator') ?? false],
         ]);
     }
 }

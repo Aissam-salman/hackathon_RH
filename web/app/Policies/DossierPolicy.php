@@ -5,9 +5,12 @@ namespace App\Policies;
 use App\Models\Dossier;
 use App\Models\User;
 use App\States\Dossier\Draft;
+use App\States\Dossier\PendingValidation;
+use App\States\Dossier\ValidationRejected;
 
 /**
- * Access is restricted per role and per dossier (CDC 8).
+ * Access is restricted per role and per dossier (CDC 8). Signers have no account:
+ * they only reach their own step through a tokenized link.
  */
 class DossierPolicy
 {
@@ -22,5 +25,23 @@ class DossierPolicy
     public function update(User $user, Dossier $dossier): bool
     {
         return $dossier->requester_id === $user->id && $dossier->state instanceof Draft;
+    }
+
+    /** The assigned validator approves or rejects before any signature request (CDC 5.2). */
+    public function review(User $user, Dossier $dossier): bool
+    {
+        return $dossier->validator_id === $user->id && $dossier->state instanceof PendingValidation;
+    }
+
+    /** After a rejected validation the requester may correct and resubmit (process to be confirmed, CDC 10). */
+    public function reopen(User $user, Dossier $dossier): bool
+    {
+        return $dossier->requester_id === $user->id && $dossier->state instanceof ValidationRejected;
+    }
+
+    /** Cancel, resend links: HR and admins (exact rights to be confirmed, CDC 7). */
+    public function manage(User $user, Dossier $dossier): bool
+    {
+        return $user->hasAnyRole(['admin', 'rh']) && ! $dossier->state->isFinal();
     }
 }

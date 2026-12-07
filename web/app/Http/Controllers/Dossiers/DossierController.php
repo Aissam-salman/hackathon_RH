@@ -6,15 +6,23 @@ use App\Audit\AuditLog;
 use App\Forms\FormSchema;
 use App\Forms\RulesBuilder;
 use App\Http\Controllers\Controller;
+use App\Models\AuditEvent;
+use App\Models\Contact;
 use App\Models\Dossier;
 use App\Models\DossierAttachment;
+use App\Models\FormReview;
 use App\Models\FormTemplate;
+use App\Models\Step;
+use App\Models\User;
+use App\Notifications\FormAwaitingValidation;
 use App\States\Dossier\PendingValidation;
+use App\Support\SafeNotify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -67,9 +75,50 @@ class DossierController extends Controller
     {
         Gate::authorize('view', $dossier);
 
+        $user = $request->user();
+        $canReview = $user->can('review', $dossier);
+
         return Inertia::render('dossiers/show', [
             ...$this->payload($dossier),
-            'editable' => $request->user()->can('update', $dossier),
+            'steps' => $dossier->steps()->get()->map(fn (Step $step) => [
+                'id' => $step->id,
+                'position' => $step->position,
+                'kind' => $step->kind->value,
+                'role_label' => $step->role_label,
+                'signer_name' => $step->signer_name,
+                'signer_email' => $step->signer_email,
+                'status' => $step->status->value,
+                'invited_at' => $step->invited_at?->toIso8601String(),
+                'last_sent_at' => $step->last_sent_at?->toIso8601String(),
+                'last_send_error' => $step->last_send_error,
+                'decided_at' => $step->decided_at?->toIso8601String(),
+                'decision_comment' => $step->decision_comment,
+            ]),
+            'reviews' => $dossier->reviews()->with('reviewer')->get()->map(fn (FormReview $review) => [
+                'decision' => $review->decision->value,
+                'comment' => $review->comment,
+                'reviewer' => $review->reviewer->name,
+                'decided_at' => $review->decided_at->toIso8601String(),
+            ]),
+            'snapshot' => $dossier->latestSnapshot ? [
+                'sha256' => $dossier->latestSnapshot->sha256,
+                'intact' => $dossier->latestSnapshot->isIntact(),
+                'created_at' => $dossier->latestSnapshot->created_at->toIso8601String(),
+            ] : null,
+            'history' => $dossier->auditEvents()->get()->map(fn (AuditEvent $event) => [
+                'id' => $event->id,
+                'event' => $event->event,
+                'actor' => $event->actor_label,
+                'occurred_at' => $event->occurred_at,
+                'payload' => $event->payload,
+            ]),
+            'contacts' => $canReview ? Contact::orderBy('name')->get(['id', 'name', 'email', 'job_title']) : [],
+            'can' => [
+                'edit' => $user->can('update', $dossier),
+                'review' => $canReview,
+                'reopen' => $user->can('reopen', $dossier),
+                'manage' => $user->can('manage', $dossier),
+            ],
         ]);
     }
 
@@ -107,16 +156,25 @@ class DossierController extends Controller
         $validated = Validator::make($data, RulesBuilder::rules($schema, $data), [], RulesBuilder::attributes($schema))
             ->validate();
 
-        DB::transaction(function () use ($dossier, $validated, $request) {
+        // Who validates is still to be decided (CDC 10): the template's validator, else the first user with the role.
+        $validator = $dossier->templateVersion->validator ?? User::role('validator')->orderBy('id')->first();
+
+        if (! $validator) {
+            throw ValidationException::withMessages(['dossier' => 'Aucun validateur n\'est désigné pour ce formulaire.']);
+        }
+
+        DB::transaction(function () use ($dossier, $validated, $request, $validator) {
             $dossier->forceFill([
                 'data' => $validated,
                 'submitted_at' => now(),
-                'validator_id' => $dossier->templateVersion->validator_id,
+                'validator_id' => $validator->id,
             ])->save();
 
             $dossier->state->transitionTo(PendingValidation::class);
 
-            AuditLog::record('dossier.submitted', $dossier, $request->user());
+            AuditLog::record('dossier.submitted', $dossier, $request->user(), ['validator_id' => $validator->id]);
+
+            DB::afterCommit(fn () => SafeNotify::send($validator, new FormAwaitingValidation($dossier)));
         });
 
         return to_route('dossiers.show', $dossier)->with('success', 'Formulaire soumis : il attend maintenant sa validation.');

@@ -1,8 +1,12 @@
 <?php
 
 use App\Http\Controllers\Dossiers\AttachmentController;
+use App\Http\Controllers\Dossiers\DossierActionController;
 use App\Http\Controllers\Dossiers\DossierController;
 use App\Http\Controllers\Dossiers\FormCatalogController;
+use App\Http\Controllers\Dossiers\ReviewController;
+use App\Http\Controllers\Signing\SignController;
+use App\Http\Middleware\SigningHeaders;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -23,9 +27,23 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dossiers/{dossier}/edit', [DossierController::class, 'edit'])->name('dossiers.edit');
     Route::put('dossiers/{dossier}', [DossierController::class, 'update'])->name('dossiers.update');
     Route::post('dossiers/{dossier}/submit', [DossierController::class, 'submit'])->name('dossiers.submit');
+    Route::post('dossiers/{dossier}/reopen', [DossierActionController::class, 'reopen'])->name('dossiers.reopen');
+    Route::post('dossiers/{dossier}/cancel', [DossierActionController::class, 'cancel'])->name('dossiers.cancel');
+    Route::post('steps/{step}/resend', [DossierActionController::class, 'resend'])->name('steps.resend');
+
+    Route::get('reviews', [ReviewController::class, 'index'])->name('reviews.index');
+    Route::post('dossiers/{dossier}/review', [ReviewController::class, 'store'])->name('reviews.store');
 
     Route::post('dossiers/{dossier}/attachments', [AttachmentController::class, 'store'])->name('attachments.store');
     Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
+});
+
+// Public signing links: no account, explicit POST to decide, throttled, never cached (CDC 6.2, 6.3).
+Route::middleware([SigningHeaders::class, 'throttle:30,1'])->prefix('sign')->name('sign.')->group(function () {
+    Route::get('done', [SignController::class, 'done'])->name('done');
+    Route::get('{token}', [SignController::class, 'show'])->name('show');
+    Route::post('{token}', [SignController::class, 'decide'])->name('decide');
+    Route::get('{token}/attachments/{attachment}', [SignController::class, 'attachment'])->whereNumber('attachment')->name('attachment');
 });
 
 require __DIR__.'/settings.php';
