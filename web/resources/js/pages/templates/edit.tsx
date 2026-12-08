@@ -436,7 +436,7 @@ function FillerCard({
                             className={cn(
                                 'rounded-lg border-2 p-3 text-left transition-colors',
                                 filler.mode === o.mode
-                                    ? 'border-brand-ink bg-brand-mist dark:border-brand-yellow dark:bg-white/5'
+                                    ? 'border-brand-ink bg-brand-mist dark:border-brand-steel-light dark:bg-white/5'
                                     : 'hover:bg-accent',
                             )}
                         >

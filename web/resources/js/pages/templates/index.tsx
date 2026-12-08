@@ -112,9 +112,9 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                     data-tour="import"
                     onClick={() => input.current?.click()}
                     disabled={upload.processing}
-                    className="group hover:border-brand-yellow focus-visible:border-brand-yellow hover:bg-brand-mist/40 flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors outline-none disabled:cursor-wait disabled:opacity-70 dark:hover:bg-white/5"
+                    className="group hover:border-brand-steel focus-visible:border-brand-steel hover:bg-brand-mist/40 flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors outline-none disabled:cursor-wait disabled:opacity-70 dark:hover:bg-white/5"
                 >
-                    <span className="bg-brand-yellow text-brand-ink flex size-12 items-center justify-center rounded-full transition-transform group-hover:scale-105">
+                    <span className="bg-brand-steel/15 text-brand-steel dark:text-brand-steel-light flex size-12 items-center justify-center rounded-full transition-transform group-hover:scale-105">
                         {upload.processing ? <LoaderCircle className="size-6 animate-spin" /> : <FileUp className="size-6" />}
                     </span>
                     <span className="text-base font-semibold">
@@ -155,7 +155,7 @@ export default function TemplatesIndex({ templates, imports, people }: { templat
                         {item.status !== 'failed' && (
                             <div className="bg-brand-mist mt-3 h-1.5 overflow-hidden rounded-full dark:bg-white/10">
                                 <div
-                                    className="bg-brand-yellow h-full rounded-full transition-[width] duration-700"
+                                    className="bg-brand-steel h-full rounded-full transition-[width] duration-700"
                                     style={{ width: `${item.progress}%` }}
                                 />
                             </div>
@@ -412,7 +412,7 @@ function LaunchDialog({ template, people, onClose }: { template: TemplateRow; pe
                             onClick={() => setWho(value)}
                             className={cn(
                                 'flex flex-col items-start gap-1 rounded-lg border-2 p-3 text-left transition-colors',
-                                who === value ? 'border-brand-ink bg-brand-mist dark:border-brand-yellow dark:bg-white/5' : 'hover:bg-accent',
+                                who === value ? 'border-brand-ink bg-brand-mist dark:border-brand-steel-light dark:bg-white/5' : 'hover:bg-accent',
                             )}
                         >
                             <Icon className="size-5" />

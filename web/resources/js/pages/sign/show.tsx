@@ -94,7 +94,7 @@ export default function SignShow({ token, fields, step, previous, snapshot }: Si
                             </ul>
 
                             {fields.length > 0 && !refusing && (
-                                <div className="border-brand-yellow bg-brand-yellow/10 rounded-md border-l-4 p-3">
+                                <div className="border-brand-steel bg-brand-steel/10 rounded-md border-l-4 p-3">
                                     <p className="mb-2 text-xs font-semibold tracking-wide uppercase">À compléter pour signer</p>
                                     <FormRenderer
                                         schema={signerSchema(snapshot.schema, fields, 'Votre réponse')}

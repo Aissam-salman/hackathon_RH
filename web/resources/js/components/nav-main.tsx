@@ -36,7 +36,7 @@ export function NavMain({ sections }: { sections: NavSection[] }) {
                                         </Link>
                                     </SidebarMenuButton>
                                     {item.badge ? (
-                                        <SidebarMenuBadge className="bg-brand-yellow text-brand-ink rounded-full px-1.5 text-[11px] font-semibold">
+                                        <SidebarMenuBadge className="bg-brand-steel rounded-full px-1.5 text-[11px] font-semibold text-white">
                                             {item.badge}
                                         </SidebarMenuBadge>
                                     ) : null}

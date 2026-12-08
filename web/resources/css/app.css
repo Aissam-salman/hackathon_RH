@@ -16,6 +16,9 @@
     --color-brand-surface: #31333d;
     --color-brand-yellow: #ffea27;
     --color-brand-yellow-dark: #ecd60f;
+    /* Neutral third colour (steel blue-gray): structure and progress, so yellow stays for actions. */
+    --color-brand-steel: #5f7f8a;
+    --color-brand-steel-light: #8fabb4;
     --color-brand-gray: #646d70;
     --color-brand-silver: #b2b6bf;
     --color-brand-mist: #f0f0f0;
@@ -114,12 +117,12 @@
     --radius: 0.5rem;
     --sidebar-background: #282933;
     --sidebar-foreground: rgba(255, 255, 255, 0.82);
-    --sidebar-primary: #ffea27;
+    --sidebar-primary: #73939e;
     --sidebar-primary-foreground: #282933;
     --sidebar-accent: #33353f;
-    --sidebar-accent-foreground: #ffea27;
+    --sidebar-accent-foreground: #ffffff;
     --sidebar-border: #3a3c47;
-    --sidebar-ring: #ffea27;
+    --sidebar-ring: #8fabb4;
 }
 
 .dark {
@@ -129,7 +132,7 @@
     --card-foreground: #f4f4f4;
     --popover: #31333d;
     --popover-foreground: #f4f4f4;
-    --primary: #ffea27;
+    --primary: #e9ebee;
     --primary-foreground: #282933;
     --secondary: #3a3c47;
     --secondary-foreground: #f4f4f4;
@@ -141,7 +144,7 @@
     --destructive-foreground: #ffffff;
     --border: #41434e;
     --input: #4a4d58;
-    --ring: #ffea27;
+    --ring: #8fabb4;
     --chart-1: #ffea27;
     --chart-2: #a9acb6;
     --chart-3: #73939e;
@@ -149,12 +152,12 @@
     --chart-5: #f4f4f4;
     --sidebar-background: #202129;
     --sidebar-foreground: rgba(255, 255, 255, 0.82);
-    --sidebar-primary: #ffea27;
+    --sidebar-primary: #73939e;
     --sidebar-primary-foreground: #282933;
     --sidebar-accent: #31333d;
-    --sidebar-accent-foreground: #ffea27;
+    --sidebar-accent-foreground: #ffffff;
     --sidebar-border: #31333d;
-    --sidebar-ring: #ffea27;
+    --sidebar-ring: #8fabb4;
 }
 
 @layer base {
@@ -169,11 +172,11 @@
 
 /* Stelogy signature: dark card with a solid yellow block offset behind it (bottom-left). */
 @utility card-offset {
-    box-shadow: -7px 7px 0 0 var(--color-brand-yellow);
+    box-shadow: -7px 7px 0 0 rgb(115 147 158 / 0.45);
 }
 
 @utility card-offset-sm {
-    box-shadow: -4px 4px 0 0 var(--color-brand-yellow);
+    box-shadow: -4px 4px 0 0 rgb(115 147 158 / 0.35);
 }
 
 /* Page titles as in Stelogy's documents: uppercase, spaced, followed by a stepped yellow trace. */

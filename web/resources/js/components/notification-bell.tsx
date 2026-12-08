@@ -28,7 +28,7 @@ const POLL_MS = 15000;
 const look = (item: Item): { icon: LucideIcon; chip: string } => {
     if (item.tone === 'error') return { icon: AlertTriangle, chip: 'bg-red-500/10 text-red-600 dark:bg-red-500/15 dark:text-red-400' };
     if (item.tone === 'success' && /analyse/i.test(item.title))
-        return { icon: Sparkles, chip: 'bg-brand-yellow/25 text-brand-ink dark:bg-brand-yellow/15 dark:text-brand-yellow' };
+        return { icon: Sparkles, chip: 'bg-brand-steel/15 text-brand-steel dark:text-brand-steel-light' };
     if (item.tone === 'success')
         return { icon: CheckCircle2, chip: 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400' };
     return { icon: ClipboardList, chip: 'bg-brand-yellow/25 text-brand-ink dark:bg-brand-yellow/15 dark:text-brand-yellow' };
@@ -259,7 +259,7 @@ export function NotificationBell() {
                     aria-live="polite"
                     className="bg-popover text-popover-foreground animate-in fade-in slide-in-from-bottom-2 sm:slide-in-from-top-2 fixed inset-x-4 bottom-4 z-[110] overflow-hidden rounded-xl border shadow-lg sm:inset-x-auto sm:top-[4.5rem] sm:right-6 sm:bottom-auto sm:w-96"
                 >
-                    <span className="bg-brand-yellow absolute inset-y-0 left-0 w-1" aria-hidden />
+                    <span className="bg-brand-steel absolute inset-y-0 left-0 w-1" aria-hidden />
                     <div className="flex items-start gap-3 py-3 pr-2 pl-4">
                         <ToneIcon item={toast} />
                         <button

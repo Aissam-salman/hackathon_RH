@@ -70,7 +70,10 @@ function Progress({ d }: { d: DossierRow }) {
     return (
         <div className="flex items-center gap-2">
             <div className="bg-brand-mist h-1.5 flex-1 overflow-hidden rounded-full dark:bg-white/10">
-                <div className="bg-brand-ink dark:bg-brand-yellow h-full rounded-full" style={{ width: `${(d.signed / d.total_steps) * 100}%` }} />
+                <div
+                    className="bg-brand-ink dark:bg-brand-steel-light h-full rounded-full"
+                    style={{ width: `${(d.signed / d.total_steps) * 100}%` }}
+                />
             </div>
             <span className="text-muted-foreground text-xs tabular-nums">
                 {d.signed}/{d.total_steps}
@@ -120,7 +123,7 @@ export default function DossiersIndex({ dossiers, is_hr }: { dossiers: DossierRo
                                     className={cn(
                                         'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors',
                                         view === key
-                                            ? 'bg-brand-ink dark:bg-brand-yellow dark:text-brand-ink text-white'
+                                            ? 'bg-brand-ink dark:text-brand-ink text-white dark:bg-white'
                                             : 'text-muted-foreground hover:text-foreground',
                                     )}
                                 >
@@ -164,7 +167,7 @@ export default function DossiersIndex({ dossiers, is_hr }: { dossiers: DossierRo
                                         className={cn(
                                             'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
                                             filter === f.key
-                                                ? 'border-brand-ink bg-brand-ink dark:border-brand-yellow dark:bg-brand-yellow dark:text-brand-ink text-white'
+                                                ? 'border-brand-ink bg-brand-ink dark:text-brand-ink text-white dark:border-white dark:bg-white'
                                                 : 'hover:bg-accent',
                                         )}
                                     >
@@ -291,8 +294,8 @@ function BoardCard({ d }: { d: DossierRow }) {
         <Link
             href={next.href}
             className={cn(
-                'bg-background hover:border-brand-yellow block space-y-2 rounded-lg border p-3 text-left shadow-xs transition-colors',
-                d.reviewable && 'border-brand-yellow/70 ring-brand-yellow/30 ring-2',
+                'bg-background hover:border-brand-steel block space-y-2 rounded-lg border p-3 text-left shadow-xs transition-colors',
+                d.reviewable && 'border-brand-yellow/70',
             )}
         >
             <div className="flex items-start justify-between gap-2">

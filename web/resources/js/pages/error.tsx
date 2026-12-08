@@ -32,7 +32,7 @@ export default function ErrorPage({ status, signedIn }: { status: number; signed
         <PublicLayout tag="Formulaires RH">
             <Head title={page.title} />
             <div className="mx-auto flex max-w-lg flex-col items-center gap-4 py-16 text-center">
-                <span className="bg-brand-yellow/15 text-brand-ink dark:text-brand-yellow flex size-16 items-center justify-center rounded-full">
+                <span className="bg-brand-steel/15 text-brand-steel dark:text-brand-steel-light flex size-16 items-center justify-center rounded-full">
                     <Icon className="size-8" />
                 </span>
                 <p className="text-muted-foreground text-sm font-semibold tracking-[0.2em]">ERREUR {status}</p>

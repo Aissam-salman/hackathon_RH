@@ -68,7 +68,7 @@ export function ImportProgress({ state }: { state: ImportState }) {
                         </p>
                         <p className="mt-1 text-sm text-white/90">{state.stage ?? 'Préparation…'}</p>
                     </div>
-                    <p className="text-brand-yellow text-5xl font-bold tabular-nums">{Math.round(shown)}%</p>
+                    <p className="text-5xl font-bold text-white tabular-nums">{Math.round(shown)}%</p>
                 </div>
 
                 <div
@@ -79,7 +79,7 @@ export function ImportProgress({ state }: { state: ImportState }) {
                     aria-valuemax={100}
                 >
                     <div
-                        className="bg-brand-yellow relative h-full rounded-full transition-[width] duration-700 ease-out"
+                        className="bg-brand-steel-light relative h-full rounded-full transition-[width] duration-700 ease-out"
                         style={{ width: `${shown}%` }}
                     >
                         <div className="absolute inset-0 animate-pulse bg-white/25" />
@@ -96,7 +96,7 @@ export function ImportProgress({ state }: { state: ImportState }) {
                         <p className="text-xs text-white/60">restant (estimation)</p>
                     </div>
                     <div className="rounded-md bg-white/10 p-3">
-                        <p className="text-brand-yellow text-2xl font-semibold tabular-nums">{state.fields_detected}</p>
+                        <p className="text-2xl font-semibold text-white tabular-nums">{state.fields_detected}</p>
                         <p className="text-xs text-white/60">champs détectés</p>
                     </div>
                 </div>
@@ -107,7 +107,7 @@ export function ImportProgress({ state }: { state: ImportState }) {
                             <span
                                 className={cn(
                                     'flex size-7 items-center justify-center rounded-full',
-                                    step.done ? 'bg-brand-yellow text-brand-ink' : i === current ? 'bg-white/15' : 'bg-white/5',
+                                    step.done ? 'bg-brand-steel-light text-brand-ink' : i === current ? 'bg-white/15' : 'bg-white/5',
                                 )}
                             >
                                 {step.done ? (

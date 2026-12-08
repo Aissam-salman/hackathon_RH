@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export default function PublicLayout({ children, tag = 'Signature électronique' }: { children: ReactNode; tag?: string }) {
     return (
         <div className="bg-muted/40 min-h-svh">
-            <header className="bg-brand-ink border-brand-yellow border-b-2">
+            <header className="bg-brand-ink border-brand-steel border-b-2">
                 <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
                     <BrandLogo className="h-8" />
                     <span className="text-xs font-semibold tracking-[0.2em] text-white/80 uppercase">{tag}</span>

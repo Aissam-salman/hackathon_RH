@@ -88,7 +88,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                 <section className="bg-brand-ink card-offset relative overflow-hidden rounded-xl text-white">
                     <div className="flex flex-wrap items-center justify-between gap-6 p-6">
                         <div>
-                            <p className="text-brand-yellow text-xs font-semibold tracking-[0.2em] uppercase">Formulaires RH</p>
+                            <p className="text-brand-silver text-xs font-semibold tracking-[0.2em] uppercase">Formulaires RH</p>
                             <h1 className="mt-1 text-2xl font-semibold">Bonjour {firstName}</h1>
                             <p className="text-sm text-white/70">
                                 {todo.length === 0 ? 'Rien ne vous attend pour le moment.' : `${todo.length} action(s) vous attendent.`}
@@ -118,7 +118,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                         <Link
                             key={tile.label}
                             href={tile.href}
-                            className="group card-offset-sm bg-card hover:border-brand-yellow/60 rounded-xl border p-4 transition-colors"
+                            className="group card-offset-sm bg-card hover:border-brand-steel/60 rounded-xl border p-4 transition-colors"
                         >
                             <div className="flex items-center justify-between">
                                 <tile.icon className="text-brand-gray size-5" />
@@ -159,7 +159,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                                       ]
                                 ).map(([title, text], i) => (
                                     <li key={title} className="flex gap-3">
-                                        <span className="bg-brand-yellow text-brand-ink flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold">
+                                        <span className="bg-brand-steel/15 text-brand-steel dark:text-brand-steel-light flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold">
                                             {i + 1}
                                         </span>
                                         <div>
@@ -198,7 +198,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                                                             <span className="mt-1.5 flex items-center gap-2">
                                                                 <span className="bg-brand-mist h-1.5 flex-1 overflow-hidden rounded-full">
                                                                     <span
-                                                                        className="bg-brand-yellow block h-full rounded-full transition-[width] duration-700"
+                                                                        className="bg-brand-steel block h-full rounded-full transition-[width] duration-700"
                                                                         style={{ width: `${item.progress}%` }}
                                                                     />
                                                                 </span>
@@ -271,7 +271,7 @@ export default function Dashboard({ is_hr, live, kpis, todo, in_signature, activ
                                 {activity.map((event) => (
                                     <li key={event.id}>
                                         <Link href={route('dossiers.show', event.dossier.id)} className="flex items-center gap-4 py-2.5 text-sm">
-                                            <span className="bg-brand-yellow size-2 shrink-0 rounded-full" />
+                                            <span className="bg-brand-steel-light size-2 shrink-0 rounded-full" />
                                             <span className="min-w-0 flex-1 truncate">
                                                 <span className="font-medium">{historyLabels[event.event] ?? event.event}</span>
                                                 {historyDetail(event) && <span className="text-muted-foreground"> · {historyDetail(event)}</span>}

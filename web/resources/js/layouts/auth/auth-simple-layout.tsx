@@ -13,7 +13,7 @@ export default function AuthSimpleLayout({ children, title, description }: AuthL
         <div className="bg-brand-ink flex min-h-svh flex-col items-center justify-center gap-8 p-6 md:p-10">
             <Link href={route('home')} className="flex flex-col items-center gap-2">
                 <BrandLogo className="h-14" />
-                <span className="text-brand-yellow text-xs font-semibold tracking-[0.25em] uppercase">Formulaires RH</span>
+                <span className="text-brand-silver text-xs font-semibold tracking-[0.25em] uppercase">Formulaires RH</span>
                 <span className="sr-only">{title}</span>
             </Link>
             <div className="bg-background card-offset w-full max-w-sm rounded-xl p-8">
