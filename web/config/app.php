@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'Stelogy RH'),
 
     // Public sign-up page. Closed on a public demo: HR creates accounts.
     'registration' => (bool) env('ALLOW_REGISTRATION', true),
