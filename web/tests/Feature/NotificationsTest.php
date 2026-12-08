@@ -109,6 +109,16 @@ class NotificationsTest extends TestCase
         $this->get(route('notifications.index'))->assertRedirect(route('login'));
     }
 
+    /** Regression: a failed form submission went "back" to the polled JSON and showed it raw. */
+    public function test_polling_never_becomes_the_back_target_and_is_not_a_page(): void
+    {
+        $this->actingAs($this->hr)->get(route('dashboard'));
+        $this->getJson(route('notifications.index'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
+        $this->assertSame(route('dashboard'), session()->previousUrl());
+
+        $this->get(route('notifications.index'))->assertRedirect(route('dashboard'));
+    }
+
     public function test_the_uploader_is_notified_when_the_analysis_ends(): void
     {
         $field = ['id' => 'nom', 'label' => 'Nom', 'type' => 'text', 'help' => null, 'options' => [], 'multiple' => null, 'columns' => [], 'rows' => [],

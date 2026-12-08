@@ -10,8 +10,13 @@ use Illuminate\Notifications\DatabaseNotification;
 /** In-app notifications (the bell): polled as JSON by the header, opened through a redirect. */
 class NotificationController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|RedirectResponse
     {
+        // Opened as a page (typed URL, stale "back" target): never show raw JSON to a person.
+        if (! $request->expectsJson()) {
+            return redirect()->route('dashboard');
+        }
+
         $user = $request->user();
 
         return response()->json([

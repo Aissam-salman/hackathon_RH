@@ -32,7 +32,16 @@ interface SignProps {
 /** Frozen document + explicit "Signer" / "Refuser". Loading this page never records a decision (CDC 6.2). */
 export default function SignShow({ token, fields, step, previous, snapshot }: SignProps) {
     const form = useForm({ decision: '', comment: '' });
-    const [answers, setAnswers] = useState<FormValues>({});
+    // Yes/no questions start on "Oui" so a signer is never stuck on an unanswered default.
+    const [answers, setAnswers] = useState<FormValues>(() =>
+        Object.fromEntries(
+            fields.flatMap((f): [string, boolean | string][] => {
+                if (f.type === 'boolean') return [[f.id, true]];
+                const yes = f.type === 'choice' && !f.multiple ? f.options?.find((o) => /^oui$/i.test(o.label.trim())) : undefined;
+                return yes ? [[f.id, yes.value]] : [];
+            }),
+        ),
+    );
     const [refusing, setRefusing] = useState(false);
     const verb = step.kind === 'approval' ? 'valider' : 'signer';
 

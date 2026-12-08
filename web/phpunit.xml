@@ -27,6 +27,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="WORD_SCREENSHOTS" value="false"/>
+        <env name="OPENROUTER_MODEL_FALLBACK" value=""/>
+        <env name="OPENROUTER_MODEL_LARGE" value=""/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>

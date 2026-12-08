@@ -75,7 +75,10 @@ export function NotificationBell() {
 
     const load = useCallback(async () => {
         try {
-            const response = await fetch(route('notifications.index'), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            const response = await fetch(route('notifications.index'), {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
             if (!response.ok) return;
             const data: { unread: number; items: Item[] } = await response.json();
             setItems(data.items);
@@ -124,7 +127,7 @@ export function NotificationBell() {
         await fetch(route('notifications.read-all'), {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() },
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': xsrf() },
         }).catch(() => undefined);
     };
 
