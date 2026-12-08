@@ -81,3 +81,6 @@ Route::middleware([SigningHeaders::class, 'throttle:30,1'])->prefix('sign')->nam
 
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
+
+// Unknown URLs go through the web middleware (session, auth) so the 404 page knows who is signed in.
+Route::fallback(fn () => abort(404));
