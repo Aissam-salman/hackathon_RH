@@ -35,7 +35,30 @@ class DocumentRenderer
             return [];
         }
 
-        // Each conversion gets its own working dir and LibreOffice profile, so parallel workers never collide.
+        // LibreOffice instances started at the same moment sometimes fail even with separate profiles:
+        // run one conversion at a time across workers (a few seconds each), and retry once.
+        $lock = fopen(storage_path('app/render.lock'), 'c');
+        try {
+            if ($lock !== false) {
+                flock($lock, LOCK_EX);
+            }
+            $pages = $this->convert($docxPath, $fileName);
+
+            return $pages !== [] ? $pages : $this->convert($docxPath, $fileName);
+        } finally {
+            if ($lock !== false) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function convert(string $docxPath, string $fileName): array
+    {
+        // Each conversion gets its own working dir and LibreOffice profile.
         $work = storage_path('app/tmp/render-'.Str::random(12));
         File::ensureDirectoryExists($work);
 
@@ -53,7 +76,12 @@ class DocumentRenderer
 
             $pdf = "{$work}/document.pdf";
             if (! $process->isSuccessful() || ! is_file($pdf)) {
-                Log::warning('Word rendering failed', ['file' => $fileName, 'error' => Str::limit($process->getErrorOutput(), 300)]);
+                Log::warning('Word rendering failed', [
+                    'file' => $fileName,
+                    'exit' => $process->getExitCode(),
+                    // Skip LibreOffice's harmless Java warning to keep the real cause.
+                    'error' => Str::limit(trim(preg_replace('/^Warning: failed to launch javaldx.*$/m', '', $process->getErrorOutput().$process->getOutput()) ?? ''), 500),
+                ]);
 
                 return [];
             }
