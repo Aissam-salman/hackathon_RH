@@ -7,6 +7,7 @@ use App\Forms\FormSchema;
 use App\Import\DocumentRenderer;
 use App\Import\DocxExtractor;
 use App\Import\InvalidDocument;
+use App\Import\OpenRouterClient;
 use App\Import\ProposalNormalizer;
 use App\Jobs\AnalyzeSourceDocument;
 use App\Models\Contact;
@@ -252,6 +253,59 @@ class TemplateImportTest extends TestCase
         $this->post(route('imports.reanalyze', $document))->assertRedirect();
         $this->assertSame('done', $document->fresh()->status);
         $this->assertSame(2, TemplateVersion::where('source_document_id', $document->id)->count());
+    }
+
+    public function test_large_forms_go_to_the_large_model_when_configured(): void
+    {
+        $client = app(OpenRouterClient::class);
+        $this->assertSame('test/model', $client->modelFor(50_000), 'no routing unless configured');
+
+        config(['services.openrouter.model_large' => 'test/large', 'services.openrouter.large_from_chars' => 2000]);
+        $this->assertSame('test/model', $client->modelFor(1999));
+        $this->assertSame('test/large', $client->modelFor(2000));
+
+        $models = [];
+        Http::fake(['openrouter.ai/*' => function ($request) use (&$models) {
+            $models[] = $request['model'];
+
+            return $this->llmAnswer($request);
+        }]);
+        config(['services.openrouter.large_from_chars' => 1]);
+        $this->actingAs($this->hr)->post(route('templates.import'), ['document' => $this->upload('Rh10 - Demande de formation.docx')]);
+
+        $this->assertSame(['test/large', 'test/large'], $models);
+        $this->assertSame('test/large', SourceDocument::first()->model);
+    }
+
+    public function test_an_invalid_answer_is_retried_once_on_the_fallback_model(): void
+    {
+        config(['services.openrouter.fallback' => 'test/fallback']);
+        $models = [];
+        Http::fake(['openrouter.ai/*' => function ($request) use (&$models) {
+            $models[] = $request['model'];
+
+            return $request['model'] === 'test/model'
+                ? Http::response(['choices' => [['message' => ['content' => 'Sorry, I cannot do JSON.']]]])
+                : $this->llmAnswer($request);
+        }]);
+
+        $this->actingAs($this->hr)->post(route('templates.import'), ['document' => $this->upload('Rh10 - Demande de formation.docx')]);
+
+        $document = SourceDocument::first();
+        $this->assertSame('done', $document->status);
+        $this->assertSame(['test/model', 'test/fallback', 'test/model', 'test/fallback'], $models);
+        $this->assertSame('test/fallback', $document->model);
+        $this->assertSame(['test/fallback'], TemplateVersion::where('source_document_id', $document->id)->get()->pluck('analysis.model')->unique()->values()->all());
+    }
+
+    public function test_without_fallback_an_invalid_answer_fails_the_import(): void
+    {
+        Http::fake(['openrouter.ai/*' => Http::response(['choices' => [['message' => ['content' => 'nope']]]])]);
+
+        $this->actingAs($this->hr)->post(route('templates.import'), ['document' => $this->upload('Rh1  Formulaire interne - demande de recrutement STELOGY.docx')]);
+
+        $this->assertSame('failed', SourceDocument::first()->status);
+        Http::assertSentCount(1);
     }
 
     public function test_missing_api_key_gives_a_readable_error(): void

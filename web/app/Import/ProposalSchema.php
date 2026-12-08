@@ -49,7 +49,8 @@ final class ProposalSchema
 
         $step = self::object([
             'id' => ['type' => 'string'],
-            'kind' => ['type' => ['string', 'null'], 'enum' => ['signature', 'approval', null]],
+            // anyOf rather than a nullable enum: Anthropic rejects an enum under a ['string', 'null'] type.
+            'kind' => ['anyOf' => [['type' => 'string', 'enum' => ['signature', 'approval']], ['type' => 'null']]],
             'role_label' => ['type' => 'string'],
             'signer_source' => ['type' => 'string', 'enum' => ['preset', 'requester', 'employee', 'designate']],
             'signer_name' => ['type' => ['string', 'null']],

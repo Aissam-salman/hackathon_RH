@@ -23,13 +23,31 @@ class OpenRouterClient
         return $model;
     }
 
+    /** Model for a form of this many characters: the large model above the configured threshold. */
+    public function modelFor(int $chars): string
+    {
+        $large = config('services.openrouter.model_large');
+        $threshold = (int) config('services.openrouter.large_from_chars');
+
+        return $large && $threshold > 0 && $chars >= $threshold ? $large : $this->model();
+    }
+
+    /** Second-chance model, if one is configured and differs from the model that just failed. */
+    public function fallbackFor(string $failed): ?string
+    {
+        $fallback = config('services.openrouter.fallback');
+
+        return $fallback && $fallback !== $failed ? $fallback : null;
+    }
+
     /**
      * @param  array<string, mixed>  $schema
      * @param  (callable(string $content, int $reasoningChars): void)|null  $onProgress  called while the answer streams in
      * @param  list<string>  $images  PNG or JPEG binaries sent along with the text (form screenshots)
+     * @param  string|null  $model  overrides the configured model (size-based routing, fallback)
      * @return array<string, mixed>
      */
-    public function json(string $system, string $user, string $schemaName, array $schema, ?callable $onProgress = null, array $images = []): array
+    public function json(string $system, string $user, string $schemaName, array $schema, ?callable $onProgress = null, array $images = [], ?string $model = null): array
     {
         $userContent = $images === [] ? $user : [
             ['type' => 'text', 'text' => $user],
@@ -50,7 +68,7 @@ class OpenRouterClient
                 ->timeout(600)
                 ->withOptions(['stream' => $onProgress !== null])
                 ->post(rtrim(config('services.openrouter.base_url'), '/').'/chat/completions', [
-                    'model' => $this->model(),
+                    'model' => $model ?? $this->model(),
                     // Large enough for a full form proposal; truncated answers drop fields.
                     'max_tokens' => 32000,
                     // Less hidden "thinking" = fewer tokens and faster answers (OPENROUTER_REASONING: low|medium|high|none).

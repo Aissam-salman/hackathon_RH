@@ -56,6 +56,7 @@ class TemplateAnalyzer
             ])->save();
 
             $fieldsBefore = 0;
+            $usedModels = [];
 
             foreach ($chunks as $index => $chunk) {
                 // Each form gets an equal share of the 5% → 95% range.
@@ -81,17 +82,33 @@ class TemplateAnalyzer
                     ? 'Ce document contient '.count($chunks)." formulaires distincts. Le texte ci-dessous est UNIQUEMENT le formulaire « {$chunk['title']} » : renvoie exactement un formulaire.\n\n"
                     : '';
 
-                $proposal = $this->llm->json(
+                $model = $this->llm->modelFor(mb_strlen($chunk['text']));
+                $ask = fn (string $model) => $this->llm->json(
                     ProposalSchema::systemPrompt(),
                     $context."Document « {$document->original_name} » :\n\n".$chunk['text'],
                     'hr_form_proposal',
                     ProposalSchema::schema(),
                     $onProgress,
                     $llmPages,
+                    $model,
                 );
 
+                try {
+                    $proposal = $ask($model);
+                } catch (\RuntimeException $e) {
+                    // One retry on the fallback model, if configured (invalid JSON, provider down…).
+                    $fallback = $this->llm->fallbackFor($model);
+                    if ($fallback === null) {
+                        throw $e;
+                    }
+                    report($e);
+                    $model = $fallback;
+                    $proposal = $ask($model);
+                }
+                $usedModels[] = $model;
+
                 foreach (array_filter($proposal['forms'] ?? [], 'is_array') as $form) {
-                    $forms[] = ['form' => $form, 'text' => $chunk['text']];
+                    $forms[] = ['form' => $form, 'text' => $chunk['text'], 'model' => $model];
                 }
                 $fieldsBefore = $document->fresh()->fields_detected;
             }
@@ -102,8 +119,8 @@ class TemplateAnalyzer
                 throw new \RuntimeException('Le LLM n\'a identifié aucun formulaire dans ce document.');
             }
 
-            DB::transaction(function () use ($document, $forms, $text) {
-                foreach ($forms as ['form' => $form, 'text' => $formText]) {
+            DB::transaction(function () use ($document, $forms, $text, $usedModels) {
+                foreach ($forms as ['form' => $form, 'text' => $formText, 'model' => $model]) {
                     // Emails are checked against the whole document; coverage against the form's own text.
                     $normalized = (new ProposalNormalizer)->normalize($form, $text, $formText);
                     $normalized = $this->fillFromDirectory($normalized);
@@ -122,7 +139,7 @@ class TemplateAnalyzer
                         'schema' => $normalized['schema'],
                         'workflow' => $normalized['workflow'],
                         'analysis' => [
-                            'model' => $this->llm->model(),
+                            'model' => $model,
                             'notes' => $normalized['notes'],
                             'raw' => $form,
                             'form_count' => count($forms),
@@ -132,7 +149,7 @@ class TemplateAnalyzer
                     ]);
                 }
 
-                $document->forceFill(['status' => 'done', 'progress' => 100, 'stage' => 'Terminé', 'model' => $this->llm->model(), 'analyzed_at' => now()])->save();
+                $document->forceFill(['status' => 'done', 'progress' => 100, 'stage' => 'Terminé', 'model' => implode(' + ', array_unique($usedModels)), 'analyzed_at' => now()])->save();
             });
 
             AuditLog::record('template.analyzed', null, ['type' => 'system'], ['source_document_id' => $document->id, 'forms' => count($forms)]);
